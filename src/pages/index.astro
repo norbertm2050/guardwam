@@ -6,7 +6,6 @@ import Table from "../components/Table.astro";
 import { PAPER, resolveSiteUrl } from "../data/paper";
 
 import "../styles/global.css";
-import "katex/dist/katex-swap.css";
 
 import { Content, frontmatter } from "../paper.mdx";
 
@@ -36,6 +35,8 @@ const llmsUrl = `${siteUrl}/llms.txt`;
 const llmsFullUrl = `${siteUrl}/llms-full.txt`;
 const markdownUrl = `${siteUrl}/paper.md`;
 const jsonUrl = `${siteUrl}/paper-summary.json`;
+const ogImageAlt =
+  "Overview of GuardWAM: frozen WAM fixed-action future sampling, horizon selection, and spread-normalized online verification";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -46,7 +47,7 @@ const structuredData = {
       url: `${siteUrl}/`,
       name: `${PAPER.shortName} Project Page`,
       description: PAPER.oneLinePitch,
-      inLanguage: "en",
+      inLanguage: ["en", "zh-CN"],
     },
     {
       "@type": "WebPage",
@@ -55,16 +56,22 @@ const structuredData = {
       name: title,
       description,
       inLanguage: "en",
+      datePublished: PAPER.datePublished,
+      dateModified: PAPER.lastModified,
       isPartOf: { "@id": `${siteUrl}/#website` },
       primaryImageOfPage: {
         "@type": "ImageObject",
         url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        caption: ogImageAlt,
       },
       speakable: {
         "@type": "SpeakableSpecification",
-        cssSelector: ["#tldr-plain-language", "#abstract"],
+        cssSelector: ['[data-speakable="tldr"]', '[data-speakable="abstract"]'],
       },
       mainEntity: { "@id": `${canonicalUrl}#scholarly-article` },
+      hasPart: [{ "@id": `${canonicalUrl}#faq` }],
     },
     {
       "@type": "ScholarlyArticle",
@@ -75,6 +82,8 @@ const structuredData = {
       abstract: PAPER.abstract,
       description,
       inLanguage: "en",
+      datePublished: PAPER.datePublished,
+      dateModified: PAPER.lastModified,
       isAccessibleForFree: true,
       keywords: PAPER.keywords.join(", "),
       author: [
@@ -83,25 +92,64 @@ const structuredData = {
           name: PAPER.authorDisplay,
         },
       ],
-      image: ogImageUrl,
+      image: {
+        "@type": "ImageObject",
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        caption: ogImageAlt,
+      },
       url: canonicalUrl,
       mainEntityOfPage: { "@id": `${canonicalUrl}#webpage` },
+      workTranslation: {
+        "@type": "ScholarlyArticle",
+        "@id": `${zhUrl}#scholarly-article`,
+        url: zhUrl,
+        inLanguage: "zh-CN",
+      },
       about: [
-        { "@type": "Thing", name: "World Action Models" },
+        { "@type": "Thing", name: "World Action Models", alternateName: "WAM" },
         { "@type": "Thing", name: "Robotic Manipulation" },
         { "@type": "Thing", name: "Closed-Loop Control" },
         { "@type": "Thing", name: "Action Chunking" },
         { "@type": "Thing", name: "Training-Free Adaptive Execution" },
       ],
       mentions: [
-        { "@type": "SoftwareApplication", name: "Motus" },
-        { "@type": "SoftwareApplication", name: "τ₀-WM" },
-        { "@type": "Dataset", name: "RoboTwin 2.0" },
+        {
+          "@type": "SoftwareApplication",
+          name: "Motus",
+          description: "Unified latent action world model evaluated frozen at 10 Hz with H_a = 16.",
+          url: "https://arxiv.org/abs/2512.13030",
+        },
+        {
+          "@type": "SoftwareApplication",
+          name: "τ₀-WM",
+          alternateName: ["τ0-WM", "tau0-WM"],
+          description: "Unified video-action world model evaluated frozen for cross-backbone transfer.",
+          url: "https://arxiv.org/abs/2606.01027",
+        },
+        {
+          "@type": "Dataset",
+          name: "RoboTwin 2.0",
+          description: "50-task bimanual robotic manipulation benchmark with domain randomization.",
+          url: "https://arxiv.org/abs/2506.18088",
+        },
       ],
+      citation: PAPER.citations.map((c) => ({
+        "@type": "ScholarlyArticle",
+        name: c.title,
+        datePublished: String(c.year),
+        identifier: c.venue,
+        creditText: `${c.authors} (${c.year}). ${c.venue}`,
+        ...(c.url ? { url: c.url } : {}),
+      })),
     },
     {
       "@type": "FAQPage",
       "@id": `${canonicalUrl}#faq`,
+      url: canonicalUrl,
+      inLanguage: "en",
+      isPartOf: { "@id": `${canonicalUrl}#webpage` },
       mainEntity: PAPER.faqs.map((faq) => ({
         "@type": "Question",
         name: faq.question,
@@ -169,6 +217,11 @@ const structuredData = {
     <!-- Highwire Press / Academic Scholarly Metadata -->
     <meta name="citation_title" content={PAPER.title} />
     <meta name="citation_author" content={PAPER.authorDisplay} />
+    <meta name="citation_publication_date" content={PAPER.year} />
+    <meta
+      name="citation_online_date"
+      content={PAPER.datePublished.replace(/-/g, "/")}
+    />
     <meta name="citation_language" content="en" />
     <meta name="citation_keywords" content={PAPER.keywords.join("; ")} />
     <meta name="citation_abstract" content={PAPER.abstract} />
@@ -178,6 +231,7 @@ const structuredData = {
     <!-- Dublin Core Metadata -->
     <meta name="DC.title" content={PAPER.title} />
     <meta name="DC.creator" content={PAPER.authorDisplay} />
+    <meta name="DC.date" content={PAPER.datePublished} />
     <meta name="DC.description" content={description} />
     <meta name="DC.subject" content={PAPER.keywords.join(", ")} />
     <meta name="DC.language" content="en" />
@@ -187,23 +241,26 @@ const structuredData = {
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="article" />
+    <meta property="article:published_time" content={PAPER.datePublished} />
+    <meta property="article:modified_time" content={PAPER.lastModified} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:site_name" content={PAPER.shortName} />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="zh_CN" />
     <meta property="og:image" content={ogImageUrl} />
-    <meta
-      property="og:image:alt"
-      content="Overview of GuardWAM: frozen WAM fixed-action future sampling, horizon selection, and spread-normalized online verification"
-    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
 
-    <!-- Schema.org Structured Data (ScholarlyArticle + FAQPage + WebPage) -->
+    <!-- Schema.org Structured Data (WebSite + WebPage + ScholarlyArticle + FAQPage) -->
     <script
       is:inline
       type="application/ld+json"
@@ -220,7 +277,7 @@ const structuredData = {
   >
     <LangSwitch current="en" />
     <main>
-      <article itemscope itemtype="https://schema.org/ScholarlyArticle">
+      <article>
         <Content components={{ table: Table }} />
       </article>
     </main>
@@ -235,7 +292,7 @@ const structuredData = {
         <a href={prefix + "sitemap.xml"}>sitemap.xml</a>
       </p>
       <p class="prose-sm text-center text-zinc-500">
-        Built with <a
+        Last updated <time datetime={PAPER.lastModified}>{PAPER.lastModified}</time> · Built with <a
           href="https://research-template.roman.technology"
           rel="nofollow">Roman Hauksson-Neill's Academic Project Page Template</a
         >

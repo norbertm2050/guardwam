@@ -4,8 +4,10 @@ import { resolveSiteUrl } from "../data/paper";
 export const GET: APIRoute = ({ site }) => {
   const siteUrl = resolveSiteUrl(site);
   const body = `# GuardWAM: Open crawler policy for search engines and AI retrieval agents
-# Machine-readable summary: ${siteUrl}/llms.txt
+# LLM directory index: ${siteUrl}/llms.txt
 # Full markdown digest: ${siteUrl}/llms-full.txt
+# Markdown mirror: ${siteUrl}/paper.md
+# Structured JSON knowledge card: ${siteUrl}/paper-summary.json
 
 User-agent: Googlebot
 Allow: /

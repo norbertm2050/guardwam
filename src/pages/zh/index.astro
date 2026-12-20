@@ -7,7 +7,6 @@ import { PAPER, resolveSiteUrl } from "../../data/paper";
 import { PAPER_ZH } from "../../data/paper-zh";
 
 import "../../styles/global.css";
-import "katex/dist/katex-swap.css";
 
 import { Content, frontmatter } from "../../paper-zh.mdx";
 
@@ -37,10 +36,20 @@ const llmsUrl = `${siteUrl}/llms.txt`;
 const llmsFullUrl = `${siteUrl}/llms-full.txt`;
 const markdownUrl = `${siteUrl}/paper.md`;
 const jsonUrl = `${siteUrl}/paper-summary.json`;
+const ogImageAlt =
+  "GuardWAM 架构总览：冻结世界动作模型的固定动作未来采样、视界选择与展度归一化在线核验";
 
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
+      url: `${siteUrl}/`,
+      name: `${PAPER.shortName} 项目主页`,
+      description: PAPER_ZH.metaDescription,
+      inLanguage: ["en", "zh-CN"],
+    },
     {
       "@type": "WebPage",
       "@id": `${canonicalUrl}#webpage`,
@@ -48,16 +57,22 @@ const structuredData = {
       name: title,
       description,
       inLanguage: "zh-CN",
+      datePublished: PAPER.datePublished,
+      dateModified: PAPER.lastModified,
       isPartOf: { "@id": `${siteUrl}/#website` },
       primaryImageOfPage: {
         "@type": "ImageObject",
         url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        caption: ogImageAlt,
       },
       speakable: {
         "@type": "SpeakableSpecification",
-        cssSelector: ["#tldr-plain-language", "#abstract"],
+        cssSelector: ['[data-speakable="tldr"]', '[data-speakable="abstract"]'],
       },
       mainEntity: { "@id": `${canonicalUrl}#scholarly-article` },
+      hasPart: [{ "@id": `${canonicalUrl}#faq` }],
     },
     {
       "@type": "ScholarlyArticle",
@@ -65,9 +80,11 @@ const structuredData = {
       headline: PAPER_ZH.title,
       alternativeHeadline: PAPER.title,
       name: PAPER_ZH.title,
-      abstract: PAPER_ZH.metaDescription,
+      abstract: PAPER_ZH.abstract,
       description,
       inLanguage: "zh-CN",
+      datePublished: PAPER.datePublished,
+      dateModified: PAPER.lastModified,
       isAccessibleForFree: true,
       keywords: PAPER_ZH.keywords.join(", "),
       author: [
@@ -76,14 +93,63 @@ const structuredData = {
           name: PAPER.authorDisplay,
         },
       ],
-      image: ogImageUrl,
+      image: {
+        "@type": "ImageObject",
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        caption: ogImageAlt,
+      },
       url: canonicalUrl,
       mainEntityOfPage: { "@id": `${canonicalUrl}#webpage` },
-      sameAs: enUrl,
+      translationOfWork: {
+        "@type": "ScholarlyArticle",
+        "@id": `${enUrl}#scholarly-article`,
+        url: enUrl,
+        inLanguage: "en",
+      },
+      about: [
+        { "@type": "Thing", name: "世界动作模型", alternateName: ["World Action Models", "WAM"] },
+        { "@type": "Thing", name: "机器人操作", alternateName: "Robotic Manipulation" },
+        { "@type": "Thing", name: "闭环控制", alternateName: "Closed-Loop Control" },
+        { "@type": "Thing", name: "免训练自适应执行", alternateName: "Training-Free Adaptive Execution" },
+      ],
+      mentions: [
+        {
+          "@type": "SoftwareApplication",
+          name: "Motus",
+          description: "统一隐空间动作世界模型，在 10 Hz 与 H_a = 16 下以冻结权重评估。",
+          url: "https://arxiv.org/abs/2512.13030",
+        },
+        {
+          "@type": "SoftwareApplication",
+          name: "τ₀-WM",
+          alternateName: ["τ0-WM", "tau0-WM"],
+          description: "统一视频-动作世界模型，用于验证 GuardWAM 的冻结跨架构迁移能力。",
+          url: "https://arxiv.org/abs/2606.01027",
+        },
+        {
+          "@type": "Dataset",
+          name: "RoboTwin 2.0",
+          description: "包含 50 个强域随机化双臂机器人操作任务的评估基准。",
+          url: "https://arxiv.org/abs/2506.18088",
+        },
+      ],
+      citation: PAPER.citations.map((c) => ({
+        "@type": "ScholarlyArticle",
+        name: c.title,
+        datePublished: String(c.year),
+        identifier: c.venue,
+        creditText: `${c.authors} (${c.year}). ${c.venue}`,
+        ...(c.url ? { url: c.url } : {}),
+      })),
     },
     {
       "@type": "FAQPage",
       "@id": `${canonicalUrl}#faq`,
+      url: canonicalUrl,
+      inLanguage: "zh-CN",
+      isPartOf: { "@id": `${canonicalUrl}#webpage` },
       mainEntity: PAPER_ZH.faqs.map((faq) => ({
         "@type": "Question",
         name: faq.question,
@@ -151,27 +217,48 @@ const structuredData = {
     <!-- Highwire Press / Academic Metadata -->
     <meta name="citation_title" content={PAPER.title} />
     <meta name="citation_author" content={PAPER.authorDisplay} />
+    <meta name="citation_publication_date" content={PAPER.year} />
+    <meta
+      name="citation_online_date"
+      content={PAPER.datePublished.replace(/-/g, "/")}
+    />
     <meta name="citation_language" content="zh-CN" />
     <meta name="citation_keywords" content={PAPER_ZH.keywords.join("; ")} />
-    <meta name="citation_abstract" content={PAPER_ZH.metaDescription} />
+    <meta name="citation_abstract" content={PAPER_ZH.abstract} />
     <meta name="citation_abstract_html_url" content={canonicalUrl} />
     <meta name="citation_public_url" content={enUrl} />
+
+    <!-- Dublin Core Metadata -->
+    <meta name="DC.title" content={PAPER_ZH.title} />
+    <meta name="DC.creator" content={PAPER.authorDisplay} />
+    <meta name="DC.date" content={PAPER.datePublished} />
+    <meta name="DC.description" content={description} />
+    <meta name="DC.subject" content={PAPER_ZH.keywords.join(", ")} />
+    <meta name="DC.language" content="zh-CN" />
+    <meta name="DC.type" content="Text" />
 
     <!-- Open Graph -->
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="article" />
+    <meta property="article:published_time" content={PAPER.datePublished} />
+    <meta property="article:modified_time" content={PAPER.lastModified} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:site_name" content={PAPER.shortName} />
     <meta property="og:locale" content="zh_CN" />
     <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
 
     <script
       is:inline
@@ -189,7 +276,7 @@ const structuredData = {
   >
     <LangSwitch current="zh" />
     <main>
-      <article itemscope itemtype="https://schema.org/ScholarlyArticle">
+      <article>
         <Content components={{ table: Table }} />
       </article>
     </main>
@@ -204,7 +291,7 @@ const structuredData = {
         <a href={prefix + "sitemap.xml"}>sitemap.xml</a>
       </p>
       <p class="prose-sm text-center text-zinc-500">
-        Built with <a
+        最后更新：<time datetime={PAPER.lastModified}>{PAPER.lastModified}</time> · Built with <a
           href="https://research-template.roman.technology"
           rel="nofollow">Roman Hauksson-Neill's Academic Project Page Template</a
         >

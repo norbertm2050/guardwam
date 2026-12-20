@@ -79,9 +79,6 @@ jobs:
               \"urlList\": [
                 \"https://guardwam.219214.xyz/\",
                 \"https://guardwam.219214.xyz/zh/\",
-                \"https://guardwam.219214.xyz/llms.txt\",
-                \"https://guardwam.219214.xyz/llms-full.txt\",
-                \"https://guardwam.219214.xyz/paper.md\",
-                \"https://guardwam.219214.xyz/paper-summary.json\"
+                \"https://guardwam.219214.xyz/llms.txt\"
               ]
             }"

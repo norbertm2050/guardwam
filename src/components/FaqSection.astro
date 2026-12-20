@@ -3,18 +3,23 @@ import type { FaqItem } from "../data/paper";
 
 interface Props {
   items: FaqItem[];
+  ariaLabel?: string;
 }
 
-const { items } = Astro.props;
+const { items, ariaLabel = "GuardWAM frequently asked questions" } = Astro.props;
 ---
 
-<section aria-label="Frequently asked questions" class="not-prose my-6 space-y-4">
-  {
-    items.map((item) => (
-      <article class="rounded-xl border border-zinc-200 bg-white p-5">
-        <h3 class="text-base font-semibold text-zinc-900">{item.question}</h3>
-        <p class="mt-2 text-sm leading-relaxed text-zinc-700">{item.answer}</p>
-      </article>
-    ))
-  }
+<section aria-label={ariaLabel} class="not-prose my-6">
+  <dl class="m-0 space-y-4 p-0">
+    {
+      items.map((item) => (
+        <div class="rounded-xl border border-zinc-200 bg-white p-5">
+          <dt class="text-base font-semibold text-zinc-900">{item.question}</dt>
+          <dd class="mt-2 ml-0 text-sm leading-relaxed text-zinc-700">
+            {item.answer}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
 </section>

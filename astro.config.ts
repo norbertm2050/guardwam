@@ -7,8 +7,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeCitation from "rehype-citation";
 
-import react from "@astrojs/react";
-import astroExpressiveCode from "astro-expressive-code";
+import { rehypeAiFriendly } from "./src/lib/rehype-ai-friendly";
 
 const site = process.env.SITE_URL || "https://guardwam.219214.xyz";
 
@@ -22,7 +21,7 @@ export default defineConfig({
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [
-      rehypeKatex,
+      [rehypeKatex, { output: "mathml" }],
       [
         rehypeCitation,
         {
@@ -30,26 +29,10 @@ export default defineConfig({
           linkCitations: true,
         },
       ],
+      rehypeAiFriendly,
     ],
   },
-  integrations: [
-    icon(),
-    astroExpressiveCode({
-      styleOverrides: {
-        borderRadius: "0.5rem",
-        borderWidth: "0",
-        codeBackground: ({ theme }) =>
-          `var(--color-zinc-${theme.type === "dark" ? "800" : "100"})`,
-        frames: {
-          shadowColor: "transparent",
-        },
-      },
-      themeCssSelector: (theme) =>
-        theme.type === "dark" ? `[data-theme="dark"]` : `[data-theme="light"]`,
-    }),
-    mdx(),
-    react(),
-  ],
+  integrations: [icon(), mdx()],
   fonts: [
     {
       provider: fontProviders.google(),
