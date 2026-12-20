@@ -18,7 +18,7 @@ Key facts (frozen WAMs, zero extra training, zero auxiliary verifiers):
 - [GuardWAM Project Page (English, Canonical HTML)](${siteUrl}/): Complete zero-JavaScript semantic HTML page with Figures 1–6 (Fig. 1 – Fig. 6), Tables 1–3, Eqs. (1)–(11), Algorithm 1, Notation Glossary, Related Work comparison, FAQ, and clickable arXiv citations.
 - [GuardWAM Full Markdown Digest (llms-full.txt)](${siteUrl}/llms-full.txt): Self-contained plain-text/Markdown digest containing every method equation, symbol alias, hyperparameter, table, ablation, perturbation breakdown, qualitative rollout, FAQ, BibTeX, and references.
 - [GuardWAM Markdown Mirror (paper.md)](${siteUrl}/paper.md): Identical full Markdown document served with text/markdown MIME type.
-- [GuardWAM Structured Knowledge Card (paper-summary.json)](${siteUrl}/paper-summary.json): Machine-readable JSON (schema v1.1) with structured arrays for tables, equations, figures, ablations, symbol aliases, related work, citations, and FAQs.
+- [GuardWAM Structured Knowledge Card (paper-summary.json)](${siteUrl}/paper-summary.json): Machine-readable JSON (schema v1.2) with structured arrays for tables, equations, figures, ablations, symbol aliases, related work, citations, and FAQs.
 
 ## Optional
 
