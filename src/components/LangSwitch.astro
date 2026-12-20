@@ -1,0 +1,46 @@
+---
+interface Props {
+  current: "en" | "zh";
+}
+
+const { current } = Astro.props;
+const baseUrl = import.meta.env.BASE_URL;
+const prefix = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+const enHref = prefix;
+const zhHref = `${prefix}zh/`;
+---
+
+<nav
+  aria-label="Language switcher"
+  class="not-prose mx-auto mb-8 flex max-w-[50rem] items-center justify-between border-b border-zinc-200 px-6 pb-4 text-sm"
+>
+  <span class="font-semibold tracking-tight text-zinc-900">GuardWAM</span>
+  <div class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 p-0.5">
+    <a
+      href={enHref}
+      hreflang="en"
+      aria-current={current === "en" ? "page" : undefined}
+      class:list={[
+        "rounded-full px-3.5 py-1 font-medium no-underline transition-colors",
+        current === "en"
+          ? "bg-teal-700 text-white"
+          : "text-zinc-700 hover:text-zinc-950",
+      ]}
+    >
+      English
+    </a>
+    <a
+      href={zhHref}
+      hreflang="zh-CN"
+      aria-current={current === "zh" ? "page" : undefined}
+      class:list={[
+        "rounded-full px-3.5 py-1 font-medium no-underline transition-colors",
+        current === "zh"
+          ? "bg-teal-700 text-white"
+          : "text-zinc-700 hover:text-zinc-950",
+      ]}
+    >
+      中文解读
+    </a>
+  </div>
+</nav>

@@ -1,0 +1,366 @@
+---
+title: "GuardWAM：面向世界动作模型的免训练自适应执行框架"
+theme: light
+favicon: favicon.svg
+description: "GuardWAM 将冻结世界动作模型（WAM）自身的视觉隐空间预测直接转化为免训练闭环控制器。在 RoboTwin 2.0 全部 50 个任务上，Motus 成功率达 94.4%（相比 H=4 减少 51.5% 策略调用、缩短 11.2% 耗时），τ₀-WM 达 81.5%（+9.7 pp），物理扰动恢复率超 82%。"
+thumbnail: og-image.png
+---
+
+import Header from "./components/Header.astro";
+import HighlightedSection from "./components/HighlightedSection.astro";
+import Figure from "./components/Figure.astro";
+import Picture from "./components/Picture.astro";
+import Wide from "./components/Wide.astro";
+import TwoColumns from "./components/TwoColumns.astro";
+import MetricGrid from "./components/MetricGrid.astro";
+import InnovationGrid from "./components/InnovationGrid.astro";
+import FaqSection from "./components/FaqSection.astro";
+
+import { PAPER_ZH } from "./data/paper-zh";
+
+import fig1Teaser from "./assets/figures/fig1-teaser.png";
+import fig2Overview from "./assets/figures/fig2-overview.png";
+import fig3Sweep from "./assets/figures/fig3-horizon-sweep.png";
+import fig4Disagreement from "./assets/figures/fig4-phase-disagreement.png";
+import fig5Perturbation from "./assets/figures/fig5-perturbation-robustness.png";
+import fig6Qualitative from "./assets/figures/fig6-qualitative.png";
+
+export const basePrefix = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+<Header
+  title="GuardWAM：面向世界动作模型的免训练自适应执行框架"
+  conference="GuardWAM: Training-Free Adaptive Execution for World Action Models · 代码将公开释放"
+  authors={[{ name: "匿名投稿（Anonymous Submission）" }]}
+  links={[
+    { name: "大白话速览", url: "#tldr-plain-language", icon: "ri:lightbulb-flash-line" },
+    { name: "核心方法", url: "#how-guardwam-works", icon: "ri:git-branch-line" },
+    { name: "实验结果", url: "#experimental-results", icon: "ri:bar-chart-box-line" },
+    { name: "常见问题", url: "#frequently-asked-questions", icon: "ri:questionnaire-line" },
+    { name: "English", url: "/", icon: "ri:translate-2" },
+    { name: "AI 完整文档", url: "/llms-full.txt", icon: "ri:file-text-line" },
+  ]}
+/>
+
+<HighlightedSection>
+
+<h2 id="tldr-plain-language">一句话讲人话：GuardWAM 到底做了什么？</h2>
+
+想象一只机械臂正伸向桌上的陶瓷杯，或者把面包放进另一只手正端着的平底锅里。现代机器人策略通常采用**动作分块（action chunking）**：一次预测一整段动作，然后**固定执行若干步**才重新看一眼相机。这种一刀切的固定步长带来一个尴尬的两难：
+
+- **步长设太长（$H = 16$）：** 动作发出去才零点几秒，杯子稍微被碰偏或一打滑，机器人还是埋头把剩下的旧指令执行完，结果对着空气合上夹爪、举了个寂寞。
+- **步长设太短（$H = 4$ 或 $H = 2$）：** 反应是变快了，但在空旷空间平顺移动时也要频繁跑沉重的神经网络前向推理，不仅慢，还容易让相邻动作块衔接发抖。
+
+**GuardWAM 的核心洞见非常直接：** 世界动作模型（WAM）本来就能预测“执行这串动作后，相机画面会变成什么样”——但现有部署流程只在预训练或挑选候选动作时用一下，一旦开始执行就把预测画面直接丢掉了。**GuardWAM 把冻结 WAM 自己产出的隐空间视觉预测直接变成闭环执行控制器：不改任何参数、不训练任何外挂核验器、也不改动动作生成流程。**
+
+每次拿到策略提出的动作块 $A^\star$ 后，GuardWAM 锁死这串动作，让冻结的 WAM 想象 $K = 4$ 条可能的未来视觉隐空间轨迹。**这一批共享的预测缓存同时搞定两件事：**
+
+1. **动身前决定走多远（Horizon Selection，视界选择）：** 如果 4 个想象的未来高度一致，说明接下来很稳，放心迈大步；一旦在临近接触的位置开始分叉，立刻提前截断步长，早点停下来重新规划。
+2. **执行中盯紧有没有出意外（Online Check，在线核验）：** 机械臂一边动，一边用 WAM 自己的冻结编码器编码实时相机画面，和**同一批缓存的未来轨迹**做比对；只要连续两步对不上号，立刻刹车取消剩下的过期动作并重规划。
+
+<MetricGrid items={PAPER_ZH.headlineMetrics} />
+
+</HighlightedSection>
+
+<h2 id="abstract">摘要（Abstract）</h2>
+
+世界动作模型（World Action Models, WAMs）能够预测场景在机器人动作下的演化，但实际部署的控制器仍习惯固定执行动作块的前若干步再获取新反馈。在物理操作任务中，这种僵化承诺会造成难以调和的折中：长前缀会在物体接触改变场景时持续传播过时动作，短前缀则会在高度可预测的自由空间运动中浪费昂贵的模型推理。为此，我们提出 **GuardWAM**——一种**免训练的自适应执行框架**，将冻结 WAM 的原生视觉预测直接转化为闭环控制器。给定策略提出的动作块，GuardWAM 固定动作不变，从 WAM 中采样多条未来视觉隐空间轨迹，并用这一共享预测批次统一驱动两项耦合决策：执行前，通过采样未来之间的成对一致性选择安全执行视界，在可预测片段保持长前缀、在不确定接触附近缩短承诺；执行中，将实时观测与缓存未来进行比对，一旦偏差持续出现便迅速中断并重规划。GuardWAM 无需任何参数更新、辅助核验器或动作生成改动。在 RoboTwin 2.0 基准 [@chen2025robotwin2] 上，GuardWAM 搭配 Motus [@bi2025motus] 取得 **94.4%** 成功率，搭配 $\tau_0$-WM [@zhou2026tau0wm] 取得 **81.5%** 成功率；相比短视界 Motus 执行，它将策略调用减少 **51.5%**、回合总耗时缩短 **11.2%**，并在两个模型底座上都能从物理扰动中稳定恢复。代码将公开释放。
+
+<Figure>
+  <Picture
+    slot="figure"
+    src={fig1Teaser}
+    alt="图 1：预测引导的自适应执行。物体在动作块发出后发生偏移时，开环执行会抓空并空举；GuardWAM 从冻结 WAM 采样一批固定动作未来轨迹，在执行前限定安全步长并在执行中监测持续偏差。"
+    priority
+  />
+  <Fragment slot="caption">
+    **图 1. 预测引导的自适应执行。** 当物体在动作块下发后发生偏移，传统开环执行会继续跑过期动作导致抓空。GuardWAM 从冻结 WAM 采样一批固定动作未来，同时完成执行前步长界定与执行中持续偏差检测。
+  </Fragment>
+</Figure>
+
+---
+
+<h2 id="why-guardwam-stands-out">为什么 GuardWAM 既简洁又强？核心创新亮点</h2>
+
+此前的 WAM 自适应执行方案大多需要额外训练辅助核验器 [@wang2026ffdc]、训练循环进度监测器 [@ye2026tempowam]、引入外部世界模型或隐状态修正器 [@liu2026checkvla; @pan2026vlacorrector; @zhou2026patch]、修改流匹配求解器 [@li2026fbfm]，或者干脆在测试时删掉未来预测 [@yuan2026fastwam]。GuardWAM 走了一条彻底干净、通用性极强的路线：**直接激活冻结 WAM 原生隐空间预测的闭环控制价值。**
+
+<InnovationGrid items={PAPER_ZH.innovations} />
+
+### 为什么“预测隐空间”比动作启发式和画面漂移靠谱得多？
+
+选错反馈空间，闭环监控就会失灵：
+
+- **动作空间分不清到底抓没抓到：** 夹爪合上是抓住了杯子还是合在了空气里，电机轨迹长得一模一样——因此动作空间启发式的扰动召回率只有 **59.4%**。
+- **拿当前画面和出发时刻比对（观测漂移）会误伤正常移动：** 机械臂正常搬运物体、移动腕部相机时画面本来就会剧烈变化，直接算漂移会导致高达 **13.6%** 的误干预率（FIR）。
+- **动作条件多未来隐空间天然分离“预期运动”与“真实错误”：** 预测隐空间直接告诉你“如果一切顺利，现在相机应该看到什么”，同时保留多个合理接触分支，无需解码高维 RGB 图像就能做到 **86.5%** 召回率与 **5.4%** 误干预率（完整 GuardWAM 进一步压低到 **4.2%**）。
+
+---
+
+<h2 id="how-guardwam-works">方法拆解：一套共享缓存驱动三个轻量模块</h2>
+
+GuardWAM 围绕**同一个共享隐空间预测缓存**串联三个轻量模块，策略网络 $\pi_\theta$、世界模型预测器 $G_\theta$ 与视觉编码器 $E_\theta$ 全程保持 100% 冻结。
+
+<Wide>
+  <Figure>
+    <Picture
+      slot="figure"
+      src={fig2Overview}
+      alt="图 2：GuardWAM 框架总览。1. 冻结策略提出动作块 A*；2. 冻结预测器固定 A* 并变化未来噪声生成一批共享视觉隐空间轨迹；3. 视界选择根据轨迹一致性确定安全前缀 H_C；4. 在线核验用冻结编码器编码新观测并与缓存比对，连续 2 步违规即提前中断并取消未执行后缀。"
+    />
+    <Fragment slot="caption">
+      **图 2. GuardWAM 总体架构。** 冻结策略输出动作块 $A^\star$ 后，Future Sampling 固定 $A^\star$ 仅改变未来噪声生成共享隐空间未来批次；Horizon Selection 据此决定动态前缀 $H_C$，Online Check 则复用同一缓存实时校验新观测，持续失配即提前取消剩余动作并重规划。
+    </Fragment>
+  </Figure>
+</Wide>
+
+在策略步 $t$，冻结策略 $\pi_\theta$ 根据观测历史 $O_t$、机器人状态 $s_t$ 和语言指令 $L$ 提出完整动作块（总步长 $H_a$）：
+
+$$
+A_t^\star = \pi_\theta(O_t, s_t, L) = [a_t^\star, \dots, a_{t+H_a-1}^\star] \tag{1}
+$$
+
+对齐映射 $\kappa(j)$ 将离散视觉检查点 $j \in \{1, \dots, J\}$ 对应到低层控制步索引，满足 $\kappa(0) = 0$、$\kappa(J) = H_a$。
+
+### 1. Future Sampling（固定动作未来采样）：分离环境接触不确定性
+
+锁定完全相同的干净动作张量 $A_t^\star$，仅对未来世界变量采样独立高斯噪声 $\epsilon_k \sim \mathcal{N}(0, I)$，从冻结预测器 $G_\theta$ 抽取 $K = 4$ 条隐空间轨迹：
+
+$$
+\hat{Z}_{1:J}^{(k)} = G_\theta(O_t, s_t, L, A_t^\star; \epsilon_k), \qquad \epsilon_k \sim \mathcal{N}(0, I) \tag{2}
+$$
+
+$$
+\mathcal{E}_j = \left\{\hat{z}_j^{(1)}, \dots, \hat{z}_j^{(K)}\right\} \tag{3}
+$$
+
+**为什么保留多条独立轨迹而不取均值？** 因为均值会把“稳稳抓住”和“轻微滑开”糊成一团；保留离散样本既守住了多模态接触假设，又让后续两个模块直接共享缓存、无需解码图像。针对 $V$ 个相机视角（如顶视与腕部相机），将各视角隐特征展平为 $x_v = \mathrm{vec}(z_v)$，采用**视角均衡余弦距离**衡量差异：
+
+$$
+D(z, z') = \frac{1}{V} \sum_{v=1}^{V} \left(1 - \frac{x_v^\top x'_v}{\max(\|x_v\|_2 \|x'_v\|_2, \epsilon_d)}\right) \tag{4}
+$$
+
+### 2. Horizon Selection（视界选择）：稳时迈大步，接触前收紧步长
+
+执行前计算每个检查点 $j$ 上 $K$ 条轨迹的**中位数成对分歧**（天然过滤单条离群样本）：
+
+$$
+d_j^{p,q} = D\!\left(\hat{z}_j^{(p)}, \hat{z}_j^{(q)}\right), \qquad U_j = \mathrm{median}_{p < q}\, d_j^{p,q} \tag{5}
+$$
+
+选取所有检查点分歧均不超过标定阈值 $\tau_U$ 的最长连续前缀，并映射为执行步长 $H_C$（保底 $H_{\min} = 2$）：
+
+$$
+j_C = \max\left\{j : U_r \le \tau_U \text{ for all } r \le j\right\} \tag{6}
+$$
+
+$$
+H_C = \max\left\{H_{\min}, \min\left\{H_a, \kappa(j_C)\right\}\right\} \tag{7}
+$$
+
+在**第一次**越过阈值处即截断，防止机器人盲目冲过不确定接触过渡区，同时在自由空间段维持较长步长（Motus 平均执行步长 10.6 步）。
+
+### 3. Online Check（在线核验）：展度归一化 + 持续性确认
+
+执行过程中，每当对齐观测 $O_j^{\mathrm{real}}$ 到达，用冻结编码器算出 $z_j^{\mathrm{real}} = E_\theta(O_j^{\mathrm{real}})$，并在局部时间窗口 $r \in [j-w, j+w] \cap [1, J]$（$w = 1$）内搜索最匹配的缓存隐状态（所有相机视角共用同一个 $(k_j^\star, r_j^\star)$ 以保证跨视角几何一致）：
+
+$$
+(k_j^\star, r_j^\star) = \arg\min_{\substack{1 \le k \le K \\ r \in [j-w, j+w] \cap [1, J]}} D\!\left(z_j^{\mathrm{real}}, \hat{z}_r^{(k)}\right), \qquad R_j = D\!\left(z_j^{\mathrm{real}}, \hat{z}_{r_j^\star}^{(k_j^\star)}\right) \tag{8}
+$$
+
+接着用截断后的局部未来展度 $\widetilde{U}_j$ 对残差做归一化，确保在预测高度一致阶段对突发扰动格外敏锐：
+
+$$
+S_j = \frac{R_j}{\widetilde{U}_j + \epsilon_n}, \qquad \widetilde{U}_j = \mathrm{clip}(U_j, u_{\min}, u_{\max}) \tag{9}
+$$
+
+为了过滤瞬间画面噪点或短暂遮挡，只有**连续 $q = 2$ 个检查点**超过 $\tau_R$ 才触发中断与重规划：
+
+$$
+\bigwedge_{r=j-q+1}^{j} (S_r > \tau_R) \implies \textsc{CancelSuffix};\ \textsc{Replan} \tag{10}
+$$
+
+### 4. 免标注分位数标定（一次标定，跨架构通用）
+
+阈值 $\tau_U$ 与 $\tau_R$ 仅在每个底座独立的 20 条正常轨迹/任务标定集上取经验 **95% 分位数**，完全不需要失败标签、奖励函数或模型更新：
+
+$$
+\tau_U = Q_{0.95}\!\left(\{U_j\}_{\mathrm{cal}}\right), \qquad \tau_R = Q_{0.95}\!\left(\{S_j\}_{\mathrm{cal}}\right) \tag{11}
+$$
+
+**为什么必须共享同一缓存？** 当未来预测本来就发散时，单靠最近邻在线核验容易变得过于宽容——Horizon Selection 提前封住这个缺口；反过来，当未来高度一致时，Horizon Selection 会放行较长步长——展度归一化让 Online Check 在突发意外时第一时间拉响警报。共享缓存让两者零额外推演成本地咬合在一起，还直接省下 **10.6 秒/回合** 的重复采样时间。
+
+### Algorithm 1：完整闭环执行流程
+
+```text
+Algorithm 1: GuardWAM Adaptive Execution
+Require: frozen π_θ, G_θ, E_θ; K = 4, H_min = 2, alignment map κ; calibrated τ_U, τ_R; w = 1, q = 2
+ 1: while task is active do
+ 2:     (O, s) ← latest observations and robot state
+ 3:     A* ← π_θ(O, s, L)                                    ▷ 提出完整动作块 (Eq. 1)
+ 4:     Ẑ^(1:K) ← G_θ(O, s, L, A*; ε_{1:K})                  ▷ 采样 K 条固定动作未来 (Eq. 2)
+ 5:     cache Ẑ^(1:K); compute U_{1:J} and H_C               ▷ 计算成对分歧与安全视界 (Eqs. 5–7)
+ 6:     c ← 0; h ← 0
+ 7:     while h < H_C do
+ 8:         execute next control step; h ← h + 1
+ 9:         if aligned observation checkpoint j arrives then
+10:             compute normalized residual S_j              ▷ 局部窗口匹配与展度归一化 (Eqs. 8–9)
+11:             c ← c + 1 if S_j > τ_R, else c ← 0           ▷ 任一检查通过即清零计数器
+12:             if c ≥ q then
+13:                 break                                    ▷ 持续偏差 → 提前中断 (Eq. 10)
+14:     cancel suffix; await acknowledgment; clear cache
+```
+
+---
+
+<h2 id="experimental-results">全面实验验证（全部来自论文主文）</h2>
+
+主评估在 **RoboTwin 2.0 全部 50 个任务** [@chen2025robotwin2] 的随机化协议下进行（每任务 50 个配对回合，各方法共享完全相同的初始状态与指令），机制分析与扰动实验在覆盖抓取、交接、铰接、工具使用、悬挂、堆叠和放置的 **12 任务诊断子集**上进行。所有实验均保持底座权重完全冻结，统一超参数 $K = 4$、$H_{\min} = 2$、$w = 1$、$q = 2$。
+
+### 1. 冻结 Motus 全 50 任务：成功率飙升，调用砍半，耗时更短
+
+在 Motus（10 Hz，$H_a = 16$）上，GuardWAM 拿到 **94.4%** 宏平均成功率——比长步长（$H = 16$，87.0%）高 **+7.4 pp**，比短步长（$H = 4$，89.2%）高 **+5.2 pp**；同时相对 $H = 4$ 将策略调用砍掉 **51.5%**（19.4 → 9.4 次/回合），包含预测与核验在内的端到端墙钟耗时缩短 **11.2%**（64.9 s → 57.6 s）。
+
+**表 1. 冻结 Motus 底座上不同执行策略对比（RoboTwin 2.0 全部 50 任务均值）。** 回合耗时已包含策略推理、未来采样与在线核验全部开销。
+
+| 执行策略 | 成功率 SR (%) $\uparrow$ | 策略调用 $\downarrow$ | 平均执行步长 | 回合耗时 (s) $\downarrow$ | 误干预率 FIR (%) $\downarrow$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Motus ($H = 16$) | 87.0 | 7.1 | 14.8 | 46.8 | – |
+| Motus ($H = 4$) | 89.2 | 19.4 | 4.0 | 64.9 | – |
+| Single predicted future（单未来） | 88.8 | 10.4 | 9.4 | 56.4 | 11.8 |
+| Online Check only（仅在线核验） | 90.3 | 9.6 | 10.3 | 58.6 | 5.4 |
+| Horizon Selection only（仅视界选择） | 89.6 | 9.3 | 10.8 | 55.4 | – |
+| **GuardWAM（完整框架）** | **94.4** | **9.4** | **10.6** | **57.6** | **4.2** |
+
+**关键洞察——不是靠“多调模型”换来的：** 仅视界选择（89.6%，9.3 次调用）与仅在线核验（90.3%，9.6 次调用）和完整 GuardWAM（94.4%，9.4 次调用）的策略调用次数几乎一模一样，**+4.1 至 +4.8 pp** 的跃升纯粹源于在“真正该重规划的瞬间”出手。
+
+### 2. 全面碾压固定步长帕累托前沿
+
+对 $H \in \{2, 4, 6, 8, 10, 12, 16\}$ 七档固定步长（无论是否叠加 Online Check）做全扫描：不加核验时把 $H$ 从 16 压到 2，成功率仅从 87.0% 涨到 89.8%，耗时却几乎翻倍（46.8 s → 90.5 s）；加上 Online Check 后峰值出现在 $H = 6$（**91.4%**，**63.5 s**）。**GuardWAM 无需人工调步长，比最强核验基线（$H = 6$）还高出 +3.0 pp，且快了 5.9 秒。**
+
+<Figure>
+  <Picture
+    slot="figure"
+    src={fig3Sweep}
+    alt="图 3：Motus 固定执行步长全扫描（H=2,4,6,8,10,12,16）。GuardWAM（94.4%，57.6 s）显著超越所有加核验与不加核验的固定步长帕累托前沿。"
+  />
+  <Fragment slot="caption">
+    **图 3. Motus 固定步长扫描。** 上图：成功率 vs. 回合总耗时；下图：各固定步长 $H$ 下的成功率对比。GuardWAM 在无需手工调参的情况下同时超越全部基线点。
+  </Fragment>
+</Figure>
+
+### 3. 反馈信号对比：多未来隐空间一骑绝尘
+
+**表 2. 不同执行反馈来源对比（固定 $H = 16$ 与两步持续确认）。** Recall 衡量任务失败前的及时扰动检出率。
+
+| 反馈来源 | 成功率 SR (%) $\uparrow$ | 误干预率 FIR (%) $\downarrow$ | 扰动召回率 Recall (%) $\uparrow$ |
+| :--- | :---: | :---: | :---: |
+| Action-space heuristic（动作启发式） | 87.8 | 9.8 | 59.4 |
+| Observed latent drift（观测隐空间漂移） | 88.3 | 13.6 | 64.5 |
+| Single predicted future（单条预测未来） | 88.8 | 11.8 | 79.8 |
+| **Multi-future feedback（多未来隐空间）** | **90.3** | **5.4** | **86.5** |
+
+### 4. 执行前就能嗅出接触风险（0.76 AUROC）与关键设计消融
+
+在 12 个诊断任务的 1,842 个成功动作块与 658 个失败动作块上，自由空间 `reach` 与 `align` 阶段的分歧 $U_j$ 均远低于 $\tau_U = 0.57$；一旦进入 `contact`、`lift` 与 `place`，失败动作块的分歧立刻冲破阈值，**动身前预测失败的 AUROC 达到 0.76**。论文报告的消融结果进一步验证了每项设计的必要性：
+- **共享预测缓存：** 相比重复采样，每回合节省 **10.6 s**。
+- **展度归一化：** 将误干预率（FIR）从 **8.3% 减半至 4.2%**。
+- **两步持续确认（$q = 2$）：** 将误停率从 **9.2% 降至 4.2%**。
+
+<TwoColumns>
+  <Figure slot="left">
+    <Picture
+      slot="figure"
+      src={fig4Disagreement}
+      alt="图 4：五个操作阶段（reach, align, contact, lift, place）上的归一化未来分歧 U_j，接触、抬起和放置阶段失败动作块显著高于阈值 tau_U=0.57（AUROC 0.76）。"
+    />
+    <Fragment slot="caption">
+      **图 4. 分阶段未来分歧分布。** 1,842 个成功块与 658 个失败块在五个阶段的 $U_j$ 均值与标准差；临近接触与放置时分歧清晰拉大（0.76 AUROC）。
+    </Fragment>
+  </Figure>
+  <Figure slot="right">
+    <Picture
+      slot="figure"
+      src={fig5Perturbation}
+      alt="图 5：六种受控物理扰动与分布偏移条件下的恢复与任务成功率，GuardWAM 在目标偏移、物体滑落、障碍入侵、短暂遮挡、未见实例和预测偏差上全部领先。"
+    />
+    <Fragment slot="caption">
+      **图 5. 物理扰动与分布偏移鲁棒性。** 在 12 个诊断任务的六种受控条件下，GuardWAM 全面超越开环 $H = 16$ 与单未来监控。
+    </Fragment>
+  </Figure>
+</TwoColumns>
+
+### 5. 无缝跨架构迁移：Motus 与 $\tau_0$-WM 双双大幅跃升
+
+只靠原生固定动作隐空间推演与免标注分位数标定，GuardWAM 的核心规则（Eqs. 2–10）零修改直接迁移到 $\tau_0$-WM：成功率由长前缀 **71.8%**、短前缀 **77.2%** 飙升至 **81.5%**，同时相对短前缀减少 **46.9%** 策略调用（21.1 → 11.2），墙钟耗时由 **79.8 s 降至 72.3 s**，模型计算总时间由 **58.0 s 降至 47.1 s**。
+
+**表 3. 跨冻结 WAM 架构迁移效果对比。** Model time 包含策略、未来采样、编码和距离评分总算力耗时；Wall time 包含完整环境交互耗时。
+
+| WAM 底座 | 执行策略 | 成功率 SR (%) $\uparrow$ | 策略调用 $\downarrow$ | 墙钟耗时 (s) $\downarrow$ | 模型计算耗时 (s) $\downarrow$ |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Motus | $H = 16$ | 87.0 | 7.1 | 46.8 | 17.0 |
+| Motus | $H = 4$ | 89.2 | 19.4 | 64.9 | 46.6 |
+| **Motus** | **GuardWAM** | **94.4** | **9.4** | **57.6** | **33.9** |
+| $\tau_0$-WM | Long prefix（长前缀） | 71.8 | 8.3 | 56.4 | 22.8 |
+| $\tau_0$-WM | Short prefix（短前缀） | 77.2 | 21.1 | 79.8 | 58.0 |
+| **$\tau_0$-WM** | **GuardWAM** | **81.5** | **11.2** | **72.3** | **47.1** |
+
+### 6. 六大扰动与分布偏移场景全面领跑
+
+突发扰动发生后，GuardWAM 将平均滞后陈旧执行步数从 **7.5 步压缩至 2.1 步**（缩减超 **3.5 倍**），并在全部 6 种受控条件下保持 **>82%** 高成功率：
+
+| 测试条件 | 开环 ($H = 16$) | 单未来监控 | **GuardWAM** | 相对 $H = 16$ 提升 |
+| :--- | :---: | :---: | :---: | :---: |
+| Target shift（目标偏移） | 49.2% | 73.7% | **85.8%** | **+36.6 pp** |
+| Object slip（物体滑落） | 41.3% | 68.5% | **82.7%** | **+41.4 pp** |
+| Obstacle intrusion（障碍入侵） | 38.2% | 77.2% | **88.7%** | **+50.5 pp** |
+| Transient occlusion（短暂遮挡） | 79.3% | 71.8% | **84.8%** | **+5.5 pp** |
+| Unseen instance（未见物体实例） | 63.8% | 75.3% | **82.8%** | **+19.0 pp** |
+| Prediction bias（预测偏差） | 82.2% | 80.2% | **86.7%** | **+4.5 pp** |
+
+### 7. 双臂精细接触定性案例：及时纠偏避免失败
+
+<Wide>
+  <Figure>
+    <Picture
+      slot="figure"
+      src={fig6Qualitative}
+      alt="图 6：两个高接触敏感双臂任务（挂马克杯、平底锅放面包）从 t1 到 t6 的定性对比，展示 GuardWAM 如何结合腕部相机与多视角隐空间校验及时纠偏并成功完成任务。"
+    />
+    <Fragment slot="caption">
+      **图 6. 接触敏感双臂任务定性对比。** (a) **挂马克杯（Mug Hanging）：** 顶视难以看清杯身倾斜，GuardWAM 结合腕部与顶视隐空间立即发现姿态失配并提前重规划，稳稳将杯柄挂上挂钩；(b) **放面包（Bread Placement）：** 基于双臂联合动作块采样的未来隐空间同步刻画了面包与移动平底锅的协同运动，及时打断错位下放实现精准入锅。
+    </Fragment>
+  </Figure>
+</Wide>
+
+---
+
+<h2 id="frequently-asked-questions">常见问题（FAQ）</h2>
+
+<FaqSection items={PAPER_ZH.faqs} />
+
+---
+
+<h2 id="citation">AI 检索友好镜像与引用</h2>
+
+为便于全球学术检索与 AI 研究助手精准读取，本站同时提供英文主站与零 JS 机器可读端点：
+
+- **English Canonical Page（英文主站，AI 检索首选）：** <a href={basePrefix}><code>/</code></a>
+- **LLM 目录索引：** <a href={`${basePrefix}llms.txt`}><code>/llms.txt</code></a>
+- **完整 Markdown 论文档案：** <a href={`${basePrefix}llms-full.txt`}><code>/llms-full.txt</code></a> · <a href={`${basePrefix}paper.md`}><code>/paper.md</code></a>
+- **结构化 JSON 知识卡片：** <a href={`${basePrefix}paper-summary.json`}><code>/paper-summary.json</code></a>
+
+### BibTeX
+
+```bibtex
+@misc{guardwam2026,
+  title={GuardWAM: Training-Free Adaptive Execution for World Action Models},
+  author={Anonymous},
+  year={2026},
+  note={Anonymous manuscript. Code will be publicly released.}
+}
+```
+
+## 参考文献
+
+[^ref]

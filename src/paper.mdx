@@ -1,0 +1,398 @@
+---
+title: "GuardWAM: Training-Free Adaptive Execution for World Action Models"
+theme: light
+favicon: favicon.svg
+description: "GuardWAM turns any frozen World Action Model's own visual latent predictions into a training-free closed-loop controller. Achieves 94.4% SR on Motus (-51.5% policy calls, -11.2% episode time vs H=4) and 81.5% on τ₀-WM (+9.7 pp) across all 50 RoboTwin 2.0 tasks, with >82% disturbance recovery."
+thumbnail: og-image.png
+---
+
+import Header from "./components/Header.astro";
+import HighlightedSection from "./components/HighlightedSection.astro";
+import Figure from "./components/Figure.astro";
+import Picture from "./components/Picture.astro";
+import Wide from "./components/Wide.astro";
+import TwoColumns from "./components/TwoColumns.astro";
+import MetricGrid from "./components/MetricGrid.astro";
+import InnovationGrid from "./components/InnovationGrid.astro";
+import FaqSection from "./components/FaqSection.astro";
+
+import { PAPER } from "./data/paper";
+
+export const basePrefix = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+import fig1Teaser from "./assets/figures/fig1-teaser.png";
+import fig2Overview from "./assets/figures/fig2-overview.png";
+import fig3Sweep from "./assets/figures/fig3-horizon-sweep.png";
+import fig4Disagreement from "./assets/figures/fig4-phase-disagreement.png";
+import fig5Perturbation from "./assets/figures/fig5-perturbation-robustness.png";
+import fig6Qualitative from "./assets/figures/fig6-qualitative.png";
+
+<Header
+  title="GuardWAM: Training-Free Adaptive Execution for World Action Models"
+  conference="Code will be publicly released"
+  authors={[{ name: "Anonymous Submission" }]}
+  links={[
+    { name: "Plain-English Overview", url: "#tldr-plain-language", icon: "ri:lightbulb-flash-line" },
+    { name: "Method", url: "#how-guardwam-works", icon: "ri:git-branch-line" },
+    { name: "Results", url: "#experimental-results", icon: "ri:bar-chart-box-line" },
+    { name: "FAQ", url: "#frequently-asked-questions", icon: "ri:questionnaire-line" },
+    { name: "中文解读", url: "/zh/", icon: "ri:translate-2" },
+    { name: "llms-full.txt", url: "/llms-full.txt", icon: "ri:file-text-line" },
+    { name: "JSON Summary", url: "/paper-summary.json", icon: "ri:braces-line" },
+  ]}
+/>
+
+<HighlightedSection>
+
+<h2 id="tldr-plain-language">In Plain English: What GuardWAM Does</h2>
+
+Imagine a robot arm reaching for a ceramic mug or lowering bread onto a moving skillet held by its other hand. Modern robot controllers output a multi-step **action chunk** and then execute a **fixed number of steps** blindly before asking the model again. That creates a painful lose-lose dilemma:
+
+- **Execute too many steps open-loop ($H = 16$):** if the mug shifts or slips by a couple of centimeters mid-reach, the robot keeps running stale commands and closes its gripper on empty air.
+- **Replan every few steps ($H = 4$ or $H = 2$):** responsiveness improves, yet the robot burns heavy neural forward passes during routine free-space reaching and suffers jerky chunk transitions.
+
+**Here is GuardWAM's core breakthrough:** World Action Models (WAMs) *already* predict how the visual scene should unfold under a robot's planned actions — yet existing pipelines throw those visual predictions away the second execution begins. **GuardWAM turns a frozen WAM's own latent predictions into a closed-loop execution controller without training a single weight, adding any auxiliary verifier, or changing how actions are generated.**
+
+Before moving, GuardWAM locks the proposed action chunk $A^\star$ and asks the frozen WAM to imagine $K = 4$ possible visual futures in latent space. This **one shared prediction batch** solves two coupled problems at once:
+
+1. **Decide how far to commit (Horizon Selection):** When all four imagined futures agree, the motion is predictable and the robot glides forward in long, fast strides. The moment those futures begin to diverge — right before delicate contact — GuardWAM trims the prefix to replan early.
+2. **Catch surprises in real time (Online Check):** While executing, GuardWAM encodes incoming camera views with the WAM's own frozen encoder and compares them against that *exact same cached batch of futures*. Whenever real camera latents persistently disagree with what was predicted, GuardWAM cancels the remaining stale suffix and replans immediately.
+
+<MetricGrid items={PAPER.headlineMetrics} />
+
+</HighlightedSection>
+
+<h2 id="abstract">Abstract</h2>
+
+World Action Models (WAMs) predict how a scene evolves under robot actions, yet deployed controllers still execute a fixed prefix of an action chunk before querying new feedback. In physical manipulation, this rigid commitment creates an awkward compromise. Long prefixes propagate obsolete actions when object contact alters the scene, whereas short prefixes waste costly model queries during predictable motion. To address this problem, we present **GuardWAM**, a training-free adaptive execution framework that turns a frozen WAM's visual predictions into a closed-loop controller. Given a proposed action chunk, GuardWAM holds the actions fixed and samples several future visual latent trajectories from the WAM. This shared prediction batch governs two coupled decisions. Before motion starts, pairwise agreement among the sampled futures selects a safe execution horizon, keeping long prefixes in predictable segments and shortening commitment near uncertain contact. During execution, comparing incoming observations against the cached futures triggers prompt interruption and replanning whenever deviations persist. GuardWAM requires no parameter updates, auxiliary verifiers, or changes to action generation. On RoboTwin 2.0 [@chen2025robotwin2], GuardWAM achieves **94.4%** success with Motus [@bi2025motus] and **81.5%** with $\tau_0$-WM [@zhou2026tau0wm]. Moreover, compared with short-horizon Motus execution, it reduces policy calls by **51.5%** and episode time by **11.2%**, recovering reliably across physical disturbances on both backbones. Code will be publicly released.
+
+<Figure>
+  <Picture
+    slot="figure"
+    src={fig1Teaser}
+    alt="Figure 1: Predictions guide adaptive execution. (a) When a target object shifts during an open-loop action chunk, the robot misses the grasp and performs an empty lift. (b) GuardWAM samples K possible visual futures from a frozen WAM conditioned on the same fixed action chunk to select a safe execution prefix before motion and continuously verify live observations against the cached futures during execution."
+    priority
+  />
+  <Fragment slot="caption">
+    **Figure 1. Predictions guide adaptive execution.** When an object shifts after an action chunk is dispatched, open-loop execution misses the grasp and performs an empty lift. GuardWAM samples one batch of fixed-action futures from the frozen WAM to bound the execution prefix before motion and catch persistent deviations during execution.
+  </Fragment>
+</Figure>
+
+---
+
+<h2 id="why-guardwam-stands-out">Why GuardWAM Is a Breakthrough</h2>
+
+Prior adaptive execution methods for WAMs either train auxiliary verifiers [@wang2026ffdc], train recurrent progress estimators [@ye2026tempowam], rely on external world models or inference-time latent corrections [@liu2026checkvla; @pan2026vlacorrector; @zhou2026patch], inject gradients into the flow solver [@li2026fbfm], or drop test-time future prediction altogether [@yuan2026fastwam]. GuardWAM takes a remarkably clean, general, and high-impact path: **unlocking closed-loop control directly from the frozen WAM's own native latent dynamics.**
+
+<InnovationGrid items={PAPER.innovations} />
+
+### Why Prediction-Space Feedback Beats Action Heuristics & Pixel Drift
+
+Evaluating execution in the wrong representation makes reliable closed-loop control impossible:
+
+- **Action space is blind to physical outcomes:** A commanded gripper closure produces the exact same motor trajectory whether the fingers securely grasp the mug or close on empty air (yielding only **59.4%** disturbance recall).
+- **Raw image / observed latent drift penalizes valid motion:** Comparing incoming frames against the initial dispatch frame fires false alarms (**13.6%** false intervention rate) whenever the arm normally transports an object across the table or moves the wrist camera.
+- **Action-conditioned multi-future latents separate expected motion from real errors:** By specifying how the scene *should* evolve if the queued actions succeed — while keeping multiple plausible contact outcomes — GuardWAM achieves **86.5%** recall with just **5.4%** FIR (and **4.2%** FIR in the full coupled controller), without ever decoding expensive RGB images.
+
+---
+
+<h2 id="how-guardwam-works">How GuardWAM Works</h2>
+
+GuardWAM coordinates three lightweight modules around a **single shared latent prediction cache**, keeping the policy $\pi_\theta$, predictor $G_\theta$, and visual encoder $E_\theta$ 100% frozen.
+
+<Wide>
+  <Figure>
+    <Picture
+      slot="figure"
+      src={fig2Overview}
+      alt="Figure 2: Overview of GuardWAM architecture. Step 1: Frozen policy proposes action chunk A*. Step 2: Frozen predictor holds A* fixed and varies future noise to generate a shared batch of visual latent trajectories. Step 3: Horizon Selection computes pairwise future agreement to select safe prefix H_C. Step 4: Online Check encodes incoming observations with the frozen encoder, matches them against the cached futures, and interrupts early upon 2 consecutive spread-normalized violations, canceling unused suffix actions and clearing the cache."
+    />
+    <Fragment slot="caption">
+      **Figure 2. Overview of GuardWAM.** Given the current scene and instruction, the frozen policy proposes an action chunk $A^\star$. Future Sampling holds $A^\star$ fixed and varies only future noise to generate a shared batch of visual latent trajectories. Horizon Selection sets a dynamic execution prefix $H_C$ from agreement within this batch, while Online Check monitors incoming observations against the exact same cached futures and interrupts upon persistent mismatch.
+    </Fragment>
+  </Figure>
+</Wide>
+
+At policy step $t$, given observation history $O_t$, robot state $s_t$, and language instruction $L$, the frozen policy proposes an action chunk of horizon $H_a$:
+
+$$
+A_t^\star = \pi_\theta(O_t, s_t, L) = [a_t^\star, \dots, a_{t+H_a-1}^\star] \tag{1}
+$$
+
+An alignment map $\kappa(j)$ links each visual checkpoint $j \in \{1, \dots, J\}$ to its corresponding low-level control step, with $\kappa(0) = 0$ and $\kappa(J) = H_a$.
+
+### 1. Future Sampling: Isolate Environment Uncertainty
+
+Once $A_t^\star$ is proposed, GuardWAM holds the exact clean action tensor $A_t^\star$ fixed and samples $K$ stochastic future latent trajectories ($K = 4$ in all experiments) by varying only independent Gaussian future noise $\epsilon_k \sim \mathcal{N}(0, I)$:
+
+$$
+\hat{Z}_{1:J}^{(k)} = G_\theta(O_t, s_t, L, A_t^\star; \epsilon_k), \qquad \epsilon_k \sim \mathcal{N}(0, I) \tag{2}
+$$
+
+$$
+\mathcal{E}_j = \left\{\hat{z}_j^{(1)}, \dots, \hat{z}_j^{(K)}\right\} \tag{3}
+$$
+
+**Why keep individual trajectories instead of averaging?** Averaging futures blurs away distinct contact hypotheses (such as a secure grasp versus a slight slip). Preserving $\mathcal{E}_{1:J}$ keeps every plausible outcome sharp and lets both downstream modules reuse one cache with zero image decoding.
+
+Across $V$ camera views (e.g., overhead and wrist cameras), with flattened view latents $x_v = \mathrm{vec}(z_v)$, GuardWAM compares any two latent states using a **view-balanced cosine distance**:
+
+$$
+D(z, z') = \frac{1}{V} \sum_{v=1}^{V} \left(1 - \frac{x_v^\top x'_v}{\max(\|x_v\|_2 \|x'_v\|_2, \epsilon_d)}\right) \tag{4}
+$$
+
+Cosine distance absorbs benign activation-scale fluctuations while remaining highly sensitive to structural scene and object-pose deviations across all views equally.
+
+### 2. Horizon Selection: Stretch When Safe, Shorten Before Contact
+
+Before the robot moves, GuardWAM measures pairwise disagreement among the $K$ sampled futures at each checkpoint $j$ using the **median** pairwise distance (which naturally filters out isolated outlier rollouts):
+
+$$
+d_j^{p,q} = D\!\left(\hat{z}_j^{(p)}, \hat{z}_j^{(q)}\right), \qquad U_j = \mathrm{median}_{p < q}\, d_j^{p,q} \tag{5}
+$$
+
+GuardWAM then commits to the longest contiguous prefix whose disagreement remains within the nominal threshold $\tau_U$:
+
+$$
+j_C = \max\left\{j : U_r \le \tau_U \text{ for all } r \le j\right\} \tag{6}
+$$
+
+$$
+H_C = \max\left\{H_{\min}, \min\left\{H_a, \kappa(j_C)\right\}\right\} \tag{7}
+$$
+
+Stopping at the *first* threshold crossing guarantees the robot never marches blindly through an uncertain contact transition — even if later predictions appear to reconverge — while keeping long open-loop strides ($H_{\min} = 2$, mean executed horizon $10.6$ steps on Motus) during smooth free-space motion.
+
+### 3. Online Check: Spread-Normalized Real-Time Verification
+
+As the selected prefix executes, each newly arriving observation $O_j^{\mathrm{real}}$ is encoded with the WAM's frozen native encoder $z_j^{\mathrm{real}} = E_\theta(O_j^{\mathrm{real}})$ and matched against the cached futures within a small local temporal window $r \in [j-w, j+w] \cap [1, J]$ ($w = 1$):
+
+$$
+(k_j^\star, r_j^\star) = \arg\min_{\substack{1 \le k \le K \\ r \in [j-w, j+w] \cap [1, J]}} D\!\left(z_j^{\mathrm{real}}, \hat{z}_r^{(k)}\right), \qquad R_j = D\!\left(z_j^{\mathrm{real}}, \hat{z}_{r_j^\star}^{(k_j^\star)}\right) \tag{8}
+$$
+
+- Searching over $[j - w, j + w]$ cleanly absorbs minor timing or actuator speed jitter.
+- Picking **one shared $(k_j^\star, r_j^\star)$ across all camera views** enforces cross-view geometric consistency.
+- Checking runs solely on precomputed latents, staying strictly causal and ultra-fast.
+
+Next, GuardWAM normalizes the residual $R_j$ by the clipped local batch spread $\widetilde{U}_j$:
+
+$$
+S_j = \frac{R_j}{\widetilde{U}_j + \epsilon_n}, \qquad \widetilde{U}_j = \mathrm{clip}(U_j, u_{\min}, u_{\max}) \tag{9}
+$$
+
+When futures tightly agree (small $\widetilde{U}_j$), even a modest visual surprise triggers a large normalized score $S_j$, making the monitor razor-sharp against unexpected disturbances. Finally, to ignore brief camera glitches or transient occlusions, GuardWAM interrupts only when $q = 2$ consecutive checkpoints exceed $\tau_R$:
+
+$$
+\bigwedge_{r=j-q+1}^{j} (S_r > \tau_R) \implies \textsc{CancelSuffix};\ \textsc{Replan} \tag{10}
+$$
+
+### 4. Label-Free Nominal Calibration & Why One Shared Cache Matters
+
+Thresholds $\tau_U$ and $\tau_R$ are calibrated **once per WAM backbone** using empirical 95th percentiles over just 20 nominal rollouts per task — requiring **zero failure labels, zero reward functions, and zero parameter updates**:
+
+$$
+\tau_U = Q_{0.95}\!\left(\{U_j\}_{\mathrm{cal}}\right), \qquad \tau_R = Q_{0.95}\!\left(\{S_j\}_{\mathrm{cal}}\right) \tag{11}
+$$
+
+**Why coupling both decisions around one cache is essential:** When futures are diffuse, nearest-sample online matching alone can become permissive — Horizon Selection closes that gap before motion even begins. Conversely, when futures tightly agree, Horizon Selection grants a long horizon — spread normalization immediately amplifies any unexpected mid-flight disturbance so Online Check interrupts promptly. Sharing one cache unites anticipation and reaction at zero extra rollout cost (saving **10.6 s per episode**).
+
+### Algorithm 1: Complete Closed-Loop Execution Cycle
+
+```text
+Algorithm 1: GuardWAM Adaptive Execution
+Require: frozen π_θ, G_θ, E_θ; K = 4, H_min = 2, alignment map κ; calibrated τ_U, τ_R; w = 1, q = 2
+ 1: while task is active do
+ 2:     (O, s) ← latest observations and robot state
+ 3:     A* ← π_θ(O, s, L)                                    ▷ Propose full action chunk (Eq. 1)
+ 4:     Ẑ^(1:K) ← G_θ(O, s, L, A*; ε_{1:K})                  ▷ Sample K fixed-action futures (Eq. 2)
+ 5:     cache Ẑ^(1:K); compute U_{1:J} and H_C               ▷ Pairwise disagreement & prefix (Eqs. 5–7)
+ 6:     c ← 0; h ← 0
+ 7:     while h < H_C do
+ 8:         execute next control step; h ← h + 1
+ 9:         if aligned observation checkpoint j arrives then
+10:             compute normalized residual S_j              ▷ Local window match & spread norm (Eqs. 8–9)
+11:             c ← c + 1 if S_j > τ_R, else c ← 0           ▷ Any passing checkpoint resets counter
+12:             if c ≥ q then
+13:                 break                                    ▷ Persistent mismatch → interrupt early (Eq. 10)
+14:     cancel suffix; await acknowledgment; clear cache
+```
+
+---
+
+<h2 id="experimental-results">Comprehensive Experimental Results</h2>
+
+All experiments run with **strictly frozen WAM weights** across all **50 tasks of RoboTwin 2.0** [@chen2025robotwin2] under its randomized evaluation protocol (**50 paired episodes per task** with identical initial states and instructions across methods), plus a **12-task diagnostic subset** (grasping, handover, articulation, tool use, hanging, stacking, and placement) for mechanism and disturbance analyses. Hyperparameters are fixed everywhere: $K = 4$, $H_{\min} = 2$, $w = 1$, $q = 2$, calibrated on 20 nominal rollouts per task ($Q_{0.95}$).
+
+### 1. Higher Success AND Lower Latency Across All 50 Tasks (Frozen Motus)
+
+On Motus (10 Hz, $H_a = 16$), GuardWAM achieves **94.4% macro-averaged success rate** — beating long-horizon execution ($H = 16$, 87.0%) by **+7.4 pp** and frequent replanning ($H = 4$, 89.2%) by **+5.2 pp**, while cutting policy calls by **51.5%** (19.4 → 9.4) and wall-clock episode time by **11.2%** (64.9 s → 57.6 s) relative to $H = 4$.
+
+**Table 1. Comparison of execution rules on the frozen Motus backbone (all 50 RoboTwin 2.0 tasks).** Episode time includes policy inference, future rollout, and online checking overhead.
+
+| Execution rule | SR (%) $\uparrow$ | Policy calls $\downarrow$ | Exec. horizon | Episode time (s) $\downarrow$ | FIR (%) $\downarrow$ |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Motus ($H = 16$) | 87.0 | 7.1 | 14.8 | 46.8 | – |
+| Motus ($H = 4$) | 89.2 | 19.4 | 4.0 | 64.9 | – |
+| Single predicted future | 88.8 | 10.4 | 9.4 | 56.4 | 11.8 |
+| Online Check only | 90.3 | 9.6 | 10.3 | 58.6 | 5.4 |
+| Horizon Selection only | 89.6 | 9.3 | 10.8 | 55.4 | – |
+| **GuardWAM** | **94.4** | **9.4** | **10.6** | **57.6** | **4.2** |
+
+**Proof of genuine synergy:** Horizon Selection alone (89.6% SR, 9.3 calls) and Online Check alone (90.3% SR, 9.6 calls) invoke the policy at virtually the exact same rate as full GuardWAM (94.4% SR, 9.4 calls). The massive **+4.1 to +4.8 pp** jump comes strictly from *choosing the right moments to replan*, not from querying the policy more often.
+
+### 2. Surpassing the Entire Fixed-Horizon Pareto Frontier
+
+Across a full sweep of seven fixed prefixes $H \in \{2, 4, 6, 8, 10, 12, 16\}$ — both unchecked and enhanced with Online Check — GuardWAM dominates every single operating point. Even compared against the very best checked fixed-horizon baseline ($H = 6$ + Online Check: 91.4% SR in 63.5 s), **GuardWAM delivers +3.0 pp higher success while finishing 5.9 s faster with zero manual horizon tuning.**
+
+<Figure>
+  <Picture
+    slot="figure"
+    src={fig3Sweep}
+    alt="Figure 3: Fixed-horizon sweep on Motus across H in {2, 4, 6, 8, 10, 12, 16}. Top: Success rate versus total episode time showing GuardWAM at 94.4% in 57.6 s strictly above both Fixed H and Fixed H + Online Check Pareto curves. Bottom: Success rate indexed by H, showing GuardWAM surpassing all checked and unchecked horizons including the best checked baseline H=6 at 91.4%."
+  />
+  <Fragment slot="caption">
+    **Figure 3. Fixed-horizon sweep on Motus.** Top: success rate versus total episode time across seven fixed horizons, with and without Online Check. Bottom: success rates indexed by horizon $H$. GuardWAM surpasses every checked and unchecked operating point in success while keeping episode time low.
+  </Fragment>
+</Figure>
+
+### 3. Why Multi-Future Prediction-Space Feedback Wins
+
+Holding $H = 16$ and two-step persistence constant while varying only the monitoring signal reveals why native multi-future latents are decisively superior:
+
+**Table 2. Comparison of execution feedback sources ($H = 16$, two-check persistence).** Recall measures timely disturbance detection before task failure.
+
+| Feedback source | SR (%) $\uparrow$ | FIR (%) $\downarrow$ | Recall (%) $\uparrow$ |
+| :--- | :---: | :---: | :---: |
+| Action-space heuristic | 87.8 | 9.8 | 59.4 |
+| Observed latent drift | 88.3 | 13.6 | 64.5 |
+| Single predicted future | 88.8 | 11.8 | 79.8 |
+| **Multi-future feedback** | **90.3** | **5.4** | **86.5** |
+
+### 4. Pre-Execution Disagreement Anticipates Contact Risk (0.76 AUROC)
+
+Across 1,842 successful chunks and 658 failed chunks on the 12 diagnostic tasks, normalized batch disagreement $U_j$ stays low below $\tau_U = 0.57$ during free-space `reach` and `align`, then surges past $\tau_U$ as failing trajectories enter `contact`, `lift`, and `place` — achieving **0.76 AUROC** for anticipating chunk failure *before motion even begins*.
+
+Verified component ablations reported in the paper confirm every design choice:
+- **Shared prediction cache:** saves **10.6 s per episode** over recomputing identical future batches.
+- **Spread normalization:** halves False Intervention Rate from **8.3% to 4.2%**.
+- **Two-step persistence ($q = 2$):** cuts false stops from **9.2% to 4.2%**.
+
+<TwoColumns>
+  <Figure slot="left">
+    <Picture
+      slot="figure"
+      src={fig4Disagreement}
+      alt="Figure 4: Phase-conditioned future disagreement across reach, align, contact, lift, and place on 12 diagnostic tasks (1,842 successful chunks vs 658 failed chunks). Normalized disagreement U_j stays low below tau_U=0.57 during reach and align, then surges sharply above tau_U for failed chunks in contact, lift, and place (0.76 AUROC)."
+    />
+    <Fragment slot="caption">
+      **Figure 4. Phase-conditioned future disagreement.** Mean and standard deviation of normalized disagreement $U_j$ across five manipulation phases ($N = 1{,}842$ successful vs. $N = 658$ failed chunks). Future spread cleanly separates failed from successful chunks near contact and placement (0.76 AUROC).
+    </Fragment>
+  </Figure>
+  <Figure slot="right">
+    <Picture
+      slot="figure"
+      src={fig5Perturbation}
+      alt="Figure 5: Robustness under six controlled physical perturbations and distribution shifts on 12 diagnostic tasks comparing Open-loop H=16, Single future, and GuardWAM: Target shift (49.2% vs 73.7% vs 85.8%), Object slip (41.3% vs 68.5% vs 82.7%), Obstacle intrusion (38.2% vs 77.2% vs 88.7%), Transient occlusion (79.3% vs 71.8% vs 84.8%), Unseen instance (63.8% vs 75.3% vs 82.8%), and Prediction bias (82.2% vs 80.2% vs 86.7%)."
+    />
+    <Fragment slot="caption">
+      **Figure 5. Robustness under physical perturbations and distribution shifts.** Recovery and task success rates across six controlled conditions on the 12 diagnostic tasks. GuardWAM outperforms both open-loop $H = 16$ and single-future monitoring in every single condition.
+    </Fragment>
+  </Figure>
+</TwoColumns>
+
+### 5. Plug-and-Play Transfer Across Distinct WAM Architectures
+
+Because GuardWAM relies exclusively on native fixed-action latent rollouts and label-free quantile calibration, **Equations (2)–(10) transfer unchanged** from Motus (clean-action world-model mode) to $\tau_0$-WM (video-action policy paired with an action-conditioned video simulator). On $\tau_0$-WM, GuardWAM lifts task success from **71.8%** (long prefix) and **77.2%** (short prefix) to **81.5%**, while slashing policy calls by **46.9%** (21.1 → 11.2), wall time from **79.8 s to 72.3 s**, and total model compute from **58.0 s to 47.1 s**.
+
+**Table 3. Transfer across frozen WAM architectures.** Model time sums policy, future sampling, encoding, and distance scoring; wall time includes full environment execution.
+
+| Backbone | Execution rule | SR (%) $\uparrow$ | Policy calls $\downarrow$ | Wall time (s) $\downarrow$ | Model time (s) $\downarrow$ |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| Motus | $H = 16$ | 87.0 | 7.1 | 46.8 | 17.0 |
+| Motus | $H = 4$ | 89.2 | 19.4 | 64.9 | 46.6 |
+| **Motus** | **GuardWAM** | **94.4** | **9.4** | **57.6** | **33.9** |
+| $\tau_0$-WM | Long prefix | 71.8 | 8.3 | 56.4 | 22.8 |
+| $\tau_0$-WM | Short prefix | 77.2 | 21.1 | 79.8 | 58.0 |
+| **$\tau_0$-WM** | **GuardWAM** | **81.5** | **11.2** | **72.3** | **47.1** |
+
+### 6. Rapid Recovery Under Physical Disturbances & Distribution Shifts
+
+When real physical disturbances strike mid-chunk, open-loop execution collapses — while GuardWAM catches deviations quickly, cutting average stale continuation after perturbation from **7.5 down to 2.1 control steps** (a **>3.5× reduction**) and maintaining **>82%** success across every single perturbation and shift regime:
+
+**Perturbation & Distribution-Shift Summary (Figure 5, 12 diagnostic tasks):**
+
+| Test condition | Open-loop ($H = 16$) | Single future | **GuardWAM** | Gain vs. $H = 16$ |
+| :--- | :---: | :---: | :---: | :---: |
+| Target shift | 49.2% | 73.7% | **85.8%** | **+36.6 pp** |
+| Object slip | 41.3% | 68.5% | **82.7%** | **+41.4 pp** |
+| Obstacle intrusion | 38.2% | 77.2% | **88.7%** | **+50.5 pp** |
+| Transient occlusion | 79.3% | 71.8% | **84.8%** | **+5.5 pp** |
+| Unseen instance | 63.8% | 75.3% | **82.8%** | **+19.0 pp** |
+| Prediction bias | 82.2% | 80.2% | **86.7%** | **+4.5 pp** |
+
+Notice how under **transient camera occlusion**, single-future monitoring actually degrades below open-loop (71.8% vs. 79.3%) because one trajectory cannot absorb brief masking, whereas GuardWAM's multi-future matching + two-step persistence ($q = 2$) cleanly filters brief glitches to sustain **84.8%** success.
+
+### 7. Qualitative Bimanual Rollouts: Catching Subtle Contact Errors
+
+<Wide>
+  <Figure>
+    <Picture
+      slot="figure"
+      src={fig6Qualitative}
+      alt="Figure 6: Qualitative comparison on two contact-sensitive bimanual tasks across timestamps t1 to t6. (a) Mug hanging: Motus with GuardWAM detects cup tilt via multi-view wrist and overhead latents, replans to keep the cup upright, and hangs the handle on the peg; without GuardWAM the cup stays tilted and the peg remains empty. (b) Bread placement: Motus with GuardWAM tracks coordinated joint-action evolution of bread and moving skillet, lifting and placing bread cleanly at the pan; without GuardWAM the bread lands outside the pan."
+    />
+    <Fragment slot="caption">
+      **Figure 6. Qualitative comparison in contact-sensitive bimanual tasks.** (a) **Mug Hanging:** wrist-camera and overhead latent verification catches a tilted grasp obscured from overhead alone and triggers early replanning so the handle lands cleanly on the peg. (b) **Bread Placement:** conditioning Future Sampling on the joint bimanual action chunk captures coordinated evolution of both bread and the moving skillet, interrupting misaligned approaches for accurate placement.
+    </Fragment>
+  </Figure>
+</Wide>
+
+---
+
+<h2 id="related-work-comparison">Positioning Against Related Work</h2>
+
+| Paradigm / Representative Works | Requires Extra Training or Verifier? | Modifies Policy / Sampler? | Adaptive Pre-Execution Horizon? | Online Visual Deviation Check? | Uses Frozen WAM Native Latents? |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Fixed-horizon chunking (ACT [@zhao2023act], Diffusion Policy [@chi2023diffusion]) | No | No | No | No | No |
+| Real-Time Chunking (RTC [@black2025rtc]) | No | Async inpainting | No (latency continuity) | No | No |
+| Likelihood-based replanning (RDM [@zhou2023rdm]) | No | Diffusion plan likelihood | No | Plan likelihood | No |
+| Learned WAM verifiers (FFDC [@wang2026ffdc], TempoWAM [@ye2026tempowam]) | **Yes** (verifier / monitor) | No | Partial / gated | Yes (learned) | Trained head |
+| External world model / latent repair (CheckVLA [@liu2026checkvla], VLA-Corrector [@pan2026vlacorrector], PATCH [@zhou2026patch]) | **Yes** (aux. model / head) | Suffix / latent edits | Partial | Yes | Auxiliary |
+| Flow-solver feedback (FBFM [@li2026fbfm]) | No | **Yes** (flow solver) | No | Flow feedback | Modified sampler |
+| Test-time pruning (Fast-WAM [@yuan2026fastwam]) | Policy design | Removes rollout | No | No | No (pruned) |
+| **GuardWAM (Ours)** | **No (Training-Free)** | **No (100% Frozen)** | **Yes (Horizon Selection)** | **Yes (Spread-Normalized)** | **Yes (Shared Cache)** |
+
+---
+
+<h2 id="frequently-asked-questions">Frequently Asked Questions</h2>
+
+<FaqSection items={PAPER.faqs} />
+
+---
+
+<h2 id="citation">Machine-Readable Endpoints & Citation</h2>
+
+For AI research assistants, literature search agents, and automated indexing tools, this page publishes clean, synchronized, zero-JavaScript machine-readable mirrors of all facts, equations, tables, and FAQs disclosed in the manuscript:
+
+- **LLM Directory Index:** <a href={`${basePrefix}llms.txt`}><code>/llms.txt</code></a>
+- **Full Markdown Paper Digest:** <a href={`${basePrefix}llms-full.txt`}><code>/llms-full.txt</code></a> and <a href={`${basePrefix}paper.md`}><code>/paper.md</code></a>
+- **Structured JSON Knowledge Card:** <a href={`${basePrefix}paper-summary.json`}><code>/paper-summary.json</code></a>
+- **XML Sitemap:** <a href={`${basePrefix}sitemap.xml`}><code>/sitemap.xml</code></a>
+
+### BibTeX
+
+```bibtex
+@misc{guardwam2026,
+  title={GuardWAM: Training-Free Adaptive Execution for World Action Models},
+  author={Anonymous},
+  year={2026},
+  note={Anonymous manuscript. Code will be publicly released.}
+}
+```
+
+## References
+
+[^ref]

@@ -1,0 +1,245 @@
+---
+import { Font } from "astro:assets";
+
+import LangSwitch from "../components/LangSwitch.astro";
+import Table from "../components/Table.astro";
+import { PAPER, resolveSiteUrl } from "../data/paper";
+
+import "../styles/global.css";
+import "katex/dist/katex-swap.css";
+
+import { Content, frontmatter } from "../paper.mdx";
+
+interface Frontmatter {
+  title: string;
+  description?: string;
+  favicon: string;
+  thumbnail?: string;
+  theme?: "device" | "light" | "dark";
+}
+
+const {
+  title,
+  description = PAPER.metaDescription,
+  favicon,
+  thumbnail = "og-image.png",
+  theme = "light",
+} = frontmatter as Frontmatter;
+
+const baseUrl = import.meta.env.BASE_URL;
+const prefix = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+const siteUrl = resolveSiteUrl(Astro.site);
+const canonicalUrl = `${siteUrl}/`;
+const zhUrl = `${siteUrl}/zh/`;
+const ogImageUrl = `${siteUrl}/${thumbnail.replace(/^\/+/, "")}`;
+const llmsUrl = `${siteUrl}/llms.txt`;
+const llmsFullUrl = `${siteUrl}/llms-full.txt`;
+const markdownUrl = `${siteUrl}/paper.md`;
+const jsonUrl = `${siteUrl}/paper-summary.json`;
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
+      url: `${siteUrl}/`,
+      name: `${PAPER.shortName} Project Page`,
+      description: PAPER.oneLinePitch,
+      inLanguage: "en",
+    },
+    {
+      "@type": "WebPage",
+      "@id": `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: title,
+      description,
+      inLanguage: "en",
+      isPartOf: { "@id": `${siteUrl}/#website` },
+      primaryImageOfPage: {
+        "@type": "ImageObject",
+        url: ogImageUrl,
+      },
+      speakable: {
+        "@type": "SpeakableSpecification",
+        cssSelector: ["#tldr-plain-language", "#abstract"],
+      },
+      mainEntity: { "@id": `${canonicalUrl}#scholarly-article` },
+    },
+    {
+      "@type": "ScholarlyArticle",
+      "@id": `${canonicalUrl}#scholarly-article`,
+      headline: PAPER.title,
+      alternativeHeadline: PAPER.oneLinePitch,
+      name: PAPER.title,
+      abstract: PAPER.abstract,
+      description,
+      inLanguage: "en",
+      isAccessibleForFree: true,
+      keywords: PAPER.keywords.join(", "),
+      author: [
+        {
+          "@type": "Organization",
+          name: PAPER.authorDisplay,
+        },
+      ],
+      image: ogImageUrl,
+      url: canonicalUrl,
+      mainEntityOfPage: { "@id": `${canonicalUrl}#webpage` },
+      about: [
+        { "@type": "Thing", name: "World Action Models" },
+        { "@type": "Thing", name: "Robotic Manipulation" },
+        { "@type": "Thing", name: "Closed-Loop Control" },
+        { "@type": "Thing", name: "Action Chunking" },
+        { "@type": "Thing", name: "Training-Free Adaptive Execution" },
+      ],
+      mentions: [
+        { "@type": "SoftwareApplication", name: "Motus" },
+        { "@type": "SoftwareApplication", name: "τ₀-WM" },
+        { "@type": "Dataset", name: "RoboTwin 2.0" },
+      ],
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${canonicalUrl}#faq`,
+      mainEntity: PAPER.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answer,
+        },
+      })),
+    },
+  ],
+};
+---
+
+<!doctype html>
+<html class="bg-white dark:bg-zinc-900" lang="en" data-theme={theme}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+
+    <meta name="description" content={description} />
+    <meta name="keywords" content={PAPER.keywords.join(", ")} />
+    <meta
+      name="robots"
+      content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
+    />
+    <meta
+      name="googlebot"
+      content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
+    />
+
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={canonicalUrl} />
+    <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
+    <link rel="alternate" hreflang="x-default" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href={prefix + favicon} />
+
+    <!-- Machine-readable & AI-agent discovery links -->
+    <link
+      rel="alternate"
+      type="text/plain"
+      title="GuardWAM LLM Index (llms.txt)"
+      href={llmsUrl}
+    />
+    <link
+      rel="alternate"
+      type="text/plain"
+      title="GuardWAM Full Digest (llms-full.txt)"
+      href={llmsFullUrl}
+    />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      title="GuardWAM Markdown Paper Summary"
+      href={markdownUrl}
+    />
+    <link
+      rel="alternate"
+      type="application/json"
+      title="GuardWAM Structured JSON Summary"
+      href={jsonUrl}
+    />
+
+    <!-- Highwire Press / Academic Scholarly Metadata -->
+    <meta name="citation_title" content={PAPER.title} />
+    <meta name="citation_author" content={PAPER.authorDisplay} />
+    <meta name="citation_language" content="en" />
+    <meta name="citation_keywords" content={PAPER.keywords.join("; ")} />
+    <meta name="citation_abstract" content={PAPER.abstract} />
+    <meta name="citation_abstract_html_url" content={canonicalUrl} />
+    <meta name="citation_public_url" content={canonicalUrl} />
+
+    <!-- Dublin Core Metadata -->
+    <meta name="DC.title" content={PAPER.title} />
+    <meta name="DC.creator" content={PAPER.authorDisplay} />
+    <meta name="DC.description" content={description} />
+    <meta name="DC.subject" content={PAPER.keywords.join(", ")} />
+    <meta name="DC.language" content="en" />
+    <meta name="DC.type" content="Text" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content={PAPER.shortName} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta
+      property="og:image:alt"
+      content="Overview of GuardWAM: frozen WAM fixed-action future sampling, horizon selection, and spread-normalized online verification"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+
+    <!-- Schema.org Structured Data (ScholarlyArticle + FAQPage + WebPage) -->
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(structuredData)}
+    />
+
+    <Font
+      cssVariable="--font-noto-sans"
+      preload={[{ subset: "latin", style: "normal" }]}
+    />
+  </head>
+  <body
+    class="prose prose-lg prose-zinc dark:prose-invert prose-a:text-teal-700 prose-a:hover:text-teal-900 prose-a:dark:text-teal-300 prose-a:dark:hover:text-teal-100 prose-a:underline prose-a:decoration-dashed prose-a:underline-offset-4 prose-a:hover:decoration-solid prose-a:font-normal prose-code:bg-zinc-100 prose-code:dark:bg-zinc-800 prose-code:text-zinc-800 prose-code:dark:text-zinc-200 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:font-medium prose-code:before:content-none prose-code:after:content-none max-w-none pt-6 pb-10 font-(family-name:--font-noto-sans)"
+  >
+    <LangSwitch current="en" />
+    <main>
+      <article itemscope itemtype="https://schema.org/ScholarlyArticle">
+        <Content components={{ table: Table }} />
+      </article>
+    </main>
+    <footer class="mx-auto mt-14 max-w-[50rem] border-t border-zinc-200 px-6 pt-6 text-center">
+      <p class="prose-sm text-center text-zinc-600">
+        Language &amp; machine-readable mirrors:
+        <a href={prefix + "zh/"} hreflang="zh-CN">中文解读</a> ·
+        <a href={prefix + "llms.txt"}>llms.txt</a> ·
+        <a href={prefix + "llms-full.txt"}>llms-full.txt</a> ·
+        <a href={prefix + "paper.md"}>paper.md</a> ·
+        <a href={prefix + "paper-summary.json"}>paper-summary.json</a> ·
+        <a href={prefix + "sitemap.xml"}>sitemap.xml</a>
+      </p>
+      <p class="prose-sm text-center text-zinc-500">
+        Built with <a
+          href="https://research-template.roman.technology"
+          rel="nofollow">Roman Hauksson-Neill's Academic Project Page Template</a
+        >
+      </p>
+    </footer>
+  </body>
+</html>
