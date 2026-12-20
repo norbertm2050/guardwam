@@ -42,11 +42,11 @@ jobs:
         working-directory: ${{ env.BUILD_PATH }}
 
       - name: Build with Astro
-        env:
-          SITE_URL: ${{ steps.pages.outputs.origin }}
         run: |
-          npx --no-install astro build \
-            --site "${{ steps.pages.outputs.origin }}" \
+          ORIGIN="${{ steps.pages.outputs.origin }}"
+          HTTPS_ORIGIN="${ORIGIN/#http:\/\//https://}"
+          SITE_URL="${HTTPS_ORIGIN}" npx --no-install astro build \
+            --site "${HTTPS_ORIGIN}" \
             --base "${{ steps.pages.outputs.base_path }}"
         working-directory: ${{ env.BUILD_PATH }}
 

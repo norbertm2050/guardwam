@@ -19,7 +19,9 @@ export const DEFAULT_SITE_URL = "https://guardwam.219214.xyz";
 
 export function resolveSiteUrl(astroSite?: URL): string {
   const envSite = import.meta.env.SITE_URL as string | undefined;
-  const rawOrigin = (envSite || astroSite?.toString() || DEFAULT_SITE_URL).replace(/\/+$/, "");
+  const rawOrigin = (envSite || astroSite?.toString() || DEFAULT_SITE_URL)
+    .replace(/^http:\/\//i, "https://")
+    .replace(/\/+$/, "");
   const base = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
   if (base && base !== "/" && !rawOrigin.endsWith(base)) {
     return `${rawOrigin}${base}`;
