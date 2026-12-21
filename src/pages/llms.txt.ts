@@ -12,7 +12,7 @@ Key reported results:
 - **Cross-backbone transfer (frozen τ₀-WM / τ0-WM / tau0-WM):** GuardWAM reaches 81.5% SR vs 71.8% (long prefix) and 77.2% (short prefix), cutting policy calls by 46.9% (21.1 -> 11.2), wall time from 79.8 s to 72.3 s, and model time from 58.0 s to 47.1 s.
 - **12-task diagnostic subset (mechanism & perturbations):** Pre-execution disagreement achieves 0.76 AUROC (τ_U = 0.57 on normalized diagnostic split); perturbation recovery exceeds 82% across target shift (85.8%), object slip (82.7%), obstacle intrusion (88.7%), transient occlusion (84.8%), unseen instance (82.8%), and prediction bias (86.7%), cutting stale continuation from 7.5 to 2.1 steps (>3.5× reduction).
 - **Qualitative bimanual tasks:** Mug Hanging (wrist and overhead views detect a tilted grasp for early replanning) and Bread Placement (joint bimanual futures track both bread and the moving skillet).
-- **Shared-cache parameters (K = 4, H_min = 2, w = 1, q = 2):** Calibrated per backbone via Q_0.95 over 20 nominal rollouts per task per backbone (zero failure labels). Shared cache saves 10.6 s/episode; spread normalization halves FIR (8.3% -> 4.2%); q = 2 cuts FIR (9.2% -> 4.2%).
+- **Fixed hyperparameters & per-backbone calibration:** GuardWAM fixes K = 4, H_min = 2, w = 1, and q = 2; each backbone's thresholds τ_U and τ_R are calibrated separately via empirical 95th percentiles (Q_0.95) over 20 nominal rollouts per task, without failure labels. Shared cache saves 10.6 s/episode; spread normalization halves FIR (8.3% -> 4.2%); q = 2 cuts FIR (9.2% -> 4.2%).
 
 ## Primary Resources
 

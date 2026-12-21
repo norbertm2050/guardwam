@@ -138,7 +138,7 @@ $$
 
 An alignment map κ(j) links each visual checkpoint j ∈ &#123;1, ..., J&#125; to its corresponding low-level control step, with κ(0) = 0 and κ(J) = H<sub>a</sub>.
 
-<h3 id="future-sampling">1. Future Sampling: Isolate Environment Uncertainty (Eqs. (2)–(4))</h3>
+<h3 id="future-sampling">1. Future Sampling: Measure Disagreement Among Fixed-Action Predicted Futures (Eqs. (2)–(4))</h3>
 
 GuardWAM holds the exact clean action tensor A⋆<sub>t</sub> (A*) fixed and samples K stochastic future latent trajectories (K = 4 across all experiments) from the frozen predictor G<sub>θ</sub> by varying only independent Gaussian future noise ε<sub>k</sub> ~ N(0, I) (**Eq. (2)** and **Eq. (3)**):
 
@@ -304,7 +304,7 @@ Component ablations reported in Sec. 4.3 quantify each GuardWAM design choice:
     alt="Figure 4: Normalized future disagreement U_j across reach, align, contact, lift, and place on 12 diagnostic tasks, separating failed from successful chunks above tau_U = 0.57 (0.76 AUROC)."
   />
   <Fragment slot="caption">
-    **Figure 4 (Fig. 4). GuardWAM phase-conditioned future disagreement.** Mean and standard deviation of normalized disagreement U<sub>j</sub> across five manipulation phases (N = 1,842 successful vs. N = 658 failed chunks). GuardWAM's future spread cleanly separates failed from successful chunks near contact and placement (0.76 AUROC).
+    **Figure 4 (Fig. 4). GuardWAM phase-conditioned future disagreement.** Mean and standard deviation of normalized disagreement U<sub>j</sub> across five manipulation phases (N = 1,842 successful vs. N = 658 failed chunks). GuardWAM's future spread shows higher disagreement for failing chunks near contact and placement (0.76 AUROC).
   </Fragment>
 </Figure>
 

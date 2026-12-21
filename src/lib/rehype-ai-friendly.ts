@@ -2,16 +2,16 @@ import type { Element, ElementContent, Node, Parent, Root, Text } from "hast";
 
 const PLAIN_EQUATIONS: Record<number, string> = {
   1: "A*_t = pi_theta(O_t, s_t, L) = [a*_t, ..., a*_{t + H_a - 1}]",
-  2: "Z_hat^(k)_{1:J} = G_theta(O_t, s_t, L, A*_t; eps_k),  eps_k ~ N(0, I)",
+  2: "Z_hat^(k)_{1:J} = G_theta(O_t, s_t, L, A*_t; eps_k), eps_k ~ N(0, I)",
   3: "E_j = { z_hat^(1)_j, ..., z_hat^(K)_j }",
   4: "D(z, z') = (1 / V) * sum_{v=1..V} [ 1 - (x_v^T x'_v) / max(||x_v||_2 * ||x'_v||_2, eps_d) ]",
-  5: "d^(p,q)_j = D(z_hat^(p)_j, z_hat^(q)_j),  U_j = median_{p < q}(d^(p,q)_j)",
+  5: "d^(p,q)_j = D(z_hat^(p)_j, z_hat^(q)_j), U_j = median_{p < q}(d^(p,q)_j)",
   6: "j_C = max{ j : U_r <= tau_U for all r <= j }",
   7: "H_C = max(H_min, min(H_a, kappa(j_C)))",
-  8: "(k*_j, r*_j) = argmin_{1 <= k <= K, r in [j - w, j + w] ∩ [1, J]} D(z^real_j, z_hat^(k)_r);  R_j = D(z^real_j, z_hat^(k*_j)_{r*_j})",
-  9: "S_j = R_j / (U_tilde_j + eps_n),  where U_tilde_j = clip(U_j, u_min, u_max)",
+  8: "(k*_j, r*_j) = argmin_{1 <= k <= K, r in [j - w, j + w] ∩ [1, J]} D(z^real_j, z_hat^(k)_r); R_j = D(z^real_j, z_hat^(k*_j)_{r*_j})",
+  9: "S_j = R_j / (U_tilde_j + eps_n), where U_tilde_j = clip(U_j, u_min, u_max)",
   10: "(for all r in [j - q + 1, j]: S_r > tau_R) => CANCEL SUFFIX; REPLAN",
-  11: "tau_U = Q_0.95({ U_j }_cal),  tau_R = Q_0.95({ S_j }_cal)",
+  11: "tau_U = Q_0.95({ U_j }_cal), tau_R = Q_0.95({ S_j }_cal)",
 };
 
 interface RefGroupSpec {
@@ -216,14 +216,7 @@ function linkifyAndPolishCslEntry(el: Element) {
  */
 export function rehypeAiFriendly() {
   return (tree: Root) => {
-    let isChineseDoc = false;
-    walk(tree, (_parent, el) => {
-      if (el.tagName === "h2" && el.properties?.id === "references") {
-        if (getText(el).includes("参考文献")) {
-          isChineseDoc = true;
-        }
-      }
-    });
+    const isChineseDoc = getText(tree).includes("参考文献");
 
     walk(tree, (_parent, el) => {
       // 1a. Replace <span class="katex"> wrapping <math display="block"> with <div class="math-block">

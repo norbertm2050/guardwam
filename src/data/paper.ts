@@ -606,7 +606,7 @@ export const PAPER = {
       id: "faq-shared-cache-synergy",
       question: "Why does GuardWAM couple both Horizon Selection and Online Check around one shared prediction cache?",
       answer:
-        "GuardWAM couples Horizon Selection and Online Check around one shared cache because they close each other's failure modes at zero extra rollout cost. On all 50 RoboTwin 2.0 tasks with frozen Motus, Horizon Selection alone achieves 89.6% SR (9.3 calls/ep) and Online Check alone achieves 90.3% SR (9.6 calls/ep), while combining both in GuardWAM raises success by +4.1 to +4.8 pp to 94.4% SR (9.4 calls/ep). Horizon Selection caps commitment when futures diverge before motion (0.76 AUROC), while spread normalization sharpens Online Check when tight consensus is broken mid-flight, saving 10.6 s/episode.",
+        "GuardWAM couples Horizon Selection and Online Check around one shared cache because they close each other's failure modes at zero extra rollout cost. On all 50 RoboTwin 2.0 tasks with frozen Motus, Horizon Selection alone achieves 89.6% SR (9.3 calls/ep) and Online Check alone achieves 90.3% SR (9.6 calls/ep), while combining both in GuardWAM raises Motus success by +4.1 to +4.8 pp to 94.4% SR (9.4 calls/ep). Horizon Selection caps commitment when futures diverge before motion (0.76 AUROC), while spread normalization sharpens Online Check when tight consensus is broken mid-flight, saving 10.6 s/episode.",
     },
     {
       id: "faq-prediction-space-feedback",
