@@ -33,9 +33,11 @@ const enUrl = `${siteUrl}/`;
 const canonicalUrl = `${siteUrl}/zh/`;
 const ogImageUrl = `${siteUrl}/${thumbnail.replace(/^\/+/, "")}`;
 const llmsUrl = `${siteUrl}/llms.txt`;
-const llmsFullUrl = `${siteUrl}/llms-full.txt`;
 const markdownUrl = `${siteUrl}/paper.md`;
+const zhMarkdownUrl = `${siteUrl}/paper-zh.md`;
+const factsJsonUrl = `${siteUrl}/paper-facts.json`;
 const jsonUrl = `${siteUrl}/paper-summary.json`;
+const bibUrl = `${siteUrl}/guardwam.bib`;
 const ogImageAlt =
   "GuardWAM 架构总览：冻结世界动作模型的固定动作未来采样、视界选择与展度归一化在线核验";
 
@@ -46,8 +48,8 @@ const structuredData = {
       "@type": "WebSite",
       "@id": `${siteUrl}/#website`,
       url: `${siteUrl}/`,
-      name: `${PAPER.shortName} 项目主页`,
-      description: PAPER_ZH.metaDescription,
+      name: `${PAPER.shortName} Project Page`,
+      description: PAPER.oneLinePitch,
       inLanguage: ["en", "zh-CN"],
     },
     {
@@ -57,7 +59,7 @@ const structuredData = {
       name: title,
       description,
       inLanguage: "zh-CN",
-      datePublished: PAPER.datePublished,
+      datePublished: PAPER.sitePublished,
       dateModified: PAPER.lastModified,
       isPartOf: { "@id": `${siteUrl}/#website` },
       primaryImageOfPage: {
@@ -71,28 +73,23 @@ const structuredData = {
         "@type": "SpeakableSpecification",
         cssSelector: ['[data-speakable="tldr"]', '[data-speakable="abstract"]'],
       },
-      mainEntity: { "@id": `${canonicalUrl}#scholarly-article` },
+      about: { "@id": `${siteUrl}/#scholarly-article` },
+      mainEntity: { "@id": `${siteUrl}/#scholarly-article` },
       hasPart: [{ "@id": `${canonicalUrl}#faq` }],
     },
     {
       "@type": "ScholarlyArticle",
-      "@id": `${canonicalUrl}#scholarly-article`,
-      headline: PAPER_ZH.title,
-      alternativeHeadline: PAPER.title,
-      name: PAPER_ZH.title,
+      "@id": `${siteUrl}/#scholarly-article`,
+      headline: PAPER.title,
+      alternativeHeadline: PAPER_ZH.title,
+      name: PAPER.title,
       abstract: PAPER_ZH.abstract,
       description,
-      inLanguage: "zh-CN",
-      datePublished: PAPER.datePublished,
+      inLanguage: "en",
+      datePublished: PAPER.year,
       dateModified: PAPER.lastModified,
       isAccessibleForFree: true,
       keywords: PAPER_ZH.keywords.join(", "),
-      author: [
-        {
-          "@type": "Organization",
-          name: PAPER.authorDisplay,
-        },
-      ],
       image: {
         "@type": "ImageObject",
         url: ogImageUrl,
@@ -100,18 +97,50 @@ const structuredData = {
         height: 630,
         caption: ogImageAlt,
       },
-      url: canonicalUrl,
-      mainEntityOfPage: { "@id": `${canonicalUrl}#webpage` },
-      translationOfWork: {
-        "@type": "ScholarlyArticle",
-        "@id": `${enUrl}#scholarly-article`,
-        url: enUrl,
-        inLanguage: "en",
-      },
+      url: enUrl,
+      mainEntityOfPage: { "@id": `${enUrl}#webpage` },
+      associatedMedia: [
+        {
+          "@type": "MediaObject",
+          name: "GuardWAM 中文 Markdown 摘要",
+          contentUrl: zhMarkdownUrl,
+          encodingFormat: "text/markdown",
+          inLanguage: "zh-CN",
+        },
+        {
+          "@type": "MediaObject",
+          name: "GuardWAM English Markdown digest",
+          contentUrl: markdownUrl,
+          encodingFormat: "text/markdown",
+          inLanguage: "en",
+        },
+        {
+          "@type": "MediaObject",
+          name: "GuardWAM compact facts JSON",
+          contentUrl: factsJsonUrl,
+          encodingFormat: "application/json",
+          inLanguage: "en",
+        },
+        {
+          "@type": "MediaObject",
+          name: "GuardWAM full structured JSON summary",
+          contentUrl: jsonUrl,
+          encodingFormat: "application/json",
+          inLanguage: "en",
+        },
+        {
+          "@type": "MediaObject",
+          name: "GuardWAM anonymous BibTeX citation",
+          contentUrl: bibUrl,
+          encodingFormat: "application/x-bibtex",
+          inLanguage: "en",
+        },
+      ],
       about: [
         { "@type": "Thing", name: "世界动作模型", alternateName: ["World Action Models", "WAM"] },
         { "@type": "Thing", name: "机器人操作", alternateName: "Robotic Manipulation" },
         { "@type": "Thing", name: "闭环控制", alternateName: "Closed-Loop Control" },
+        { "@type": "Thing", name: "动作分块", alternateName: "Action Chunking" },
         { "@type": "Thing", name: "免训练自适应执行", alternateName: "Training-Free Adaptive Execution" },
       ],
       mentions: [
@@ -137,9 +166,10 @@ const structuredData = {
       ],
       citation: PAPER.citations.map((c) => ({
         "@type": "ScholarlyArticle",
+        "@id": `${canonicalUrl}#bib-${c.key}`,
         name: c.title,
         datePublished: String(c.year),
-        identifier: c.venue,
+        ...(c.arxivId ? { identifier: c.arxivId } : {}),
         creditText: `${c.authors} (${c.year}). ${c.venue}`,
         ...(c.url ? { url: c.url } : {}),
       })),
@@ -152,6 +182,7 @@ const structuredData = {
       isPartOf: { "@id": `${canonicalUrl}#webpage` },
       mainEntity: PAPER_ZH.faqs.map((faq) => ({
         "@type": "Question",
+        "@id": `${canonicalUrl}#${faq.id}`,
         name: faq.question,
         acceptedAnswer: {
           "@type": "Answer",
@@ -168,80 +199,40 @@ const structuredData = {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
-
     <meta name="description" content={description} />
-    <meta name="keywords" content={PAPER_ZH.keywords.join(", ")} />
     <meta
       name="robots"
       content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
     />
-    <meta
-      name="googlebot"
-      content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"
-    />
-
     <link rel="canonical" href={canonicalUrl} />
     <link rel="alternate" hreflang="en" href={enUrl} />
     <link rel="alternate" hreflang="zh-CN" href={canonicalUrl} />
     <link rel="alternate" hreflang="x-default" href={enUrl} />
     <link rel="icon" type="image/svg+xml" href={prefix + favicon} />
-
-    <!-- Machine-readable & AI-agent discovery links (English canonical mirrors) -->
-    <link
-      rel="alternate"
-      type="text/plain"
-      title="GuardWAM LLM Index (llms.txt)"
-      href={llmsUrl}
-    />
-    <link
-      rel="alternate"
-      type="text/plain"
-      title="GuardWAM Full Digest (llms-full.txt)"
-      href={llmsFullUrl}
-    />
-    <link
-      rel="alternate"
-      type="text/markdown"
-      title="GuardWAM Markdown Paper Summary"
-      href={markdownUrl}
-    />
-    <link
-      rel="alternate"
-      type="application/json"
-      title="GuardWAM Structured JSON Summary"
-      href={jsonUrl}
-    />
-
-    <!-- Highwire Press / Academic Metadata -->
+    <link rel="alternate" type="text/plain" title="GuardWAM LLM Index (llms.txt)" href={llmsUrl} />
+    <link rel="alternate" type="text/markdown" title="GuardWAM 中文 Markdown (paper-zh.md)" href={zhMarkdownUrl} />
+    <link rel="alternate" type="text/markdown" title="GuardWAM English Markdown (paper.md)" href={markdownUrl} />
+    <link rel="alternate" type="application/json" title="GuardWAM Compact Facts JSON" href={factsJsonUrl} />
+    <link rel="alternate" type="application/json" title="GuardWAM Full Structured JSON" href={jsonUrl} />
+    <link rel="alternate" type="application/x-bibtex" title="GuardWAM Anonymous BibTeX" href={bibUrl} />
     <meta name="citation_title" content={PAPER.title} />
-    <meta name="citation_author" content={PAPER.authorDisplay} />
+    <meta name="citation_author" content={PAPER.bibtexAuthor} />
     <meta name="citation_publication_date" content={PAPER.year} />
-    <meta
-      name="citation_online_date"
-      content={PAPER.datePublished.replace(/-/g, "/")}
-    />
+    <meta name="citation_online_date" content={PAPER.sitePublished.replace(/-/g, "/")} />
     <meta name="citation_language" content="zh-CN" />
-    <meta name="citation_keywords" content={PAPER_ZH.keywords.join("; ")} />
-    <meta name="citation_abstract" content={PAPER_ZH.abstract} />
     <meta name="citation_abstract_html_url" content={canonicalUrl} />
     <meta name="citation_public_url" content={enUrl} />
-
-    <!-- Dublin Core Metadata -->
     <meta name="DC.title" content={PAPER_ZH.title} />
-    <meta name="DC.creator" content={PAPER.authorDisplay} />
-    <meta name="DC.date" content={PAPER.datePublished} />
+    <meta name="DC.creator" content={PAPER.bibtexAuthor} />
+    <meta name="DC.date" content={PAPER.year} />
     <meta name="DC.description" content={description} />
-    <meta name="DC.subject" content={PAPER_ZH.keywords.join(", ")} />
     <meta name="DC.language" content="zh-CN" />
     <meta name="DC.type" content="Text" />
-
-    <!-- Open Graph -->
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="article" />
-    <meta property="article:published_time" content={PAPER.datePublished} />
+    <meta property="article:published_time" content={PAPER.sitePublished} />
     <meta property="article:modified_time" content={PAPER.lastModified} />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:site_name" content={PAPER.shortName} />
@@ -252,28 +243,13 @@ const structuredData = {
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={ogImageAlt} />
-
-    <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={ogImageUrl} />
-    <meta name="twitter:image:alt" content={ogImageAlt} />
-
-    <script
-      is:inline
-      type="application/ld+json"
-      set:html={JSON.stringify(structuredData)}
-    />
-
     <Font
       cssVariable="--font-noto-sans"
       preload={[{ subset: "latin", style: "normal" }]}
     />
   </head>
-  <body
-    class="prose prose-lg prose-zinc dark:prose-invert prose-a:text-teal-700 prose-a:hover:text-teal-900 prose-a:dark:text-teal-300 prose-a:dark:hover:text-teal-100 prose-a:underline prose-a:decoration-dashed prose-a:underline-offset-4 prose-a:hover:decoration-solid prose-a:font-normal prose-code:bg-zinc-100 prose-code:dark:bg-zinc-800 prose-code:text-zinc-800 prose-code:dark:text-zinc-200 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:font-medium prose-code:before:content-none prose-code:after:content-none max-w-none pt-6 pb-10 font-(family-name:--font-noto-sans)"
-  >
+  <body class="page-body prose prose-lg prose-zinc prose-a:text-teal-700 prose-code:bg-zinc-100 prose-code:px-1 prose-code:rounded">
     <LangSwitch current="zh" />
     <main>
       <article>
@@ -282,12 +258,14 @@ const structuredData = {
     </main>
     <footer class="mx-auto mt-14 max-w-[50rem] border-t border-zinc-200 px-6 pt-6 text-center">
       <p class="prose-sm text-center text-zinc-600">
-        语言与 AI 机器可读端点：
+        语言与 AI 机器可读导出：
         <a href={prefix} hreflang="en">English</a> ·
         <a href={prefix + "llms.txt"}>llms.txt</a> ·
-        <a href={prefix + "llms-full.txt"}>llms-full.txt</a> ·
+        <a href={prefix + "paper-zh.md"}>paper-zh.md</a> ·
         <a href={prefix + "paper.md"}>paper.md</a> ·
+        <a href={prefix + "paper-facts.json"}>paper-facts.json</a> ·
         <a href={prefix + "paper-summary.json"}>paper-summary.json</a> ·
+        <a href={prefix + "guardwam.bib"}>guardwam.bib</a> ·
         <a href={prefix + "sitemap.xml"}>sitemap.xml</a>
       </p>
       <p class="prose-sm text-center text-zinc-500">
@@ -297,5 +275,10 @@ const structuredData = {
         >
       </p>
     </footer>
+    <script
+      is:inline
+      type="application/ld+json"
+      set:html={JSON.stringify(structuredData)}
+    />
   </body>
 </html>

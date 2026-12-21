@@ -22,6 +22,8 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    outputs:
+      site_origin: ${{ steps.astro_build.outputs.site_origin }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -42,13 +44,85 @@ jobs:
         working-directory: ${{ env.BUILD_PATH }}
 
       - name: Build with Astro
+        id: astro_build
         run: |
           ORIGIN="${{ steps.pages.outputs.origin }}"
           HTTPS_ORIGIN="${ORIGIN/#http:\/\//https://}"
+          echo "site_origin=${HTTPS_ORIGIN}" >> "$GITHUB_OUTPUT"
           SITE_URL="${HTTPS_ORIGIN}" npx --no-install astro build \
             --site "${HTTPS_ORIGIN}" \
             --base "${{ steps.pages.outputs.base_path }}"
         working-directory: ${{ env.BUILD_PATH }}
+
+      - name: Verify built assets and required endpoints
+        working-directory: ${{ env.BUILD_PATH }}
+        run: |
+          python3 - << 'PY'
+          import os, re, sys, json
+
+          dist = "dist"
+          required = [
+              "index.html",
+              "zh/index.html",
+              "robots.txt",
+              "sitemap.xml",
+              "llms.txt",
+              "llms-full.txt",
+              "paper.md",
+              "paper-zh.md",
+              "paper-facts.json",
+              "paper-summary.json",
+              "guardwam.bib",
+              "google47ead1f852288647.html",
+              "8a4f2c91d7e64b039f5a1e2c8d3b7049.txt",
+              ".nojekyll",
+          ]
+          missing = [f for f in required if not os.path.isfile(os.path.join(dist, f))]
+          if missing:
+              print("ERROR missing required files:", missing)
+              sys.exit(1)
+
+          # Validate JSON files and compact facts size
+          facts_path = os.path.join(dist, "paper-facts.json")
+          facts_bytes = os.path.getsize(facts_path)
+          json.load(open(facts_path))
+          json.load(open(os.path.join(dist, "paper-summary.json")))
+          print(f"paper-facts.json size: {facts_bytes} B")
+          assert facts_bytes <= 8192, f"paper-facts.json exceeds 8 KiB: {facts_bytes}"
+
+          # Check every local asset referenced in HTML and CSS exists in dist/
+          ref_errors = []
+          for html_rel in ["index.html", "zh/index.html"]:
+              html = open(os.path.join(dist, html_rel), encoding="utf-8").read()
+              # Extract href/src/srcset/url() pointing to /_astro/ or /favicon.svg or /og-image.png
+              urls = set(re.findall(r'(?:href|src)="(/[^"?#]+)"', html))
+              for ss in re.findall(r'srcset="([^"]+)"', html):
+                  for part in ss.split(","):
+                      u = part.strip().split()[0]
+                      if u.startswith("/"):
+                          urls.add(u)
+              for u in re.findall(r'url\((/_astro/[^)]+)\)', html):
+                  urls.add(u.strip("'\""))
+              for u in sorted(urls):
+                  if u.endswith("/"):
+                      target = os.path.join(dist, u.lstrip("/"), "index.html")
+                  else:
+                      target = os.path.join(dist, u.lstrip("/"))
+                  if not os.path.isfile(target):
+                      ref_errors.append((html_rel, u))
+          for root_dir, _, files in os.walk(os.path.join(dist, "_astro")):
+              for fname in files:
+                  if fname.endswith(".css"):
+                      css = open(os.path.join(root_dir, fname), encoding="utf-8").read()
+                      for u in re.findall(r'url\((/[^)]+)\)', css):
+                          clean_u = u.strip("'\"")
+                          if not os.path.isfile(os.path.join(dist, clean_u.lstrip("/"))):
+                              ref_errors.append((fname, clean_u))
+          if ref_errors:
+              print("ERROR missing referenced assets:", ref_errors)
+              sys.exit(1)
+          print("All required endpoints, JSON files, fonts, CSS, and images verified in dist/.")
+          PY
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -67,18 +141,34 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-      - name: Notify IndexNow (Bing / AI Search)
-        continue-on-error: true
+      - name: Verify live availability & notify IndexNow
+        env:
+          SITE_ORIGIN: ${{ needs.build.outputs.site_origin }}
         run: |
-          curl -fsSL -X POST "https://api.indexnow.org/indexnow" \
+          HOST="${SITE_ORIGIN#https://}"
+          HOST="${HOST%/}"
+          for path in "" "zh/" "llms.txt" "paper.md" "paper-facts.json" "guardwam.bib" "${INDEXNOW_KEY}.txt"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" "${SITE_ORIGIN}/${path}")
+            echo "Live check ${SITE_ORIGIN}/${path} -> HTTP ${code}"
+            if [ "${code}" != "200" ]; then
+              echo "::warning::Post-deploy live check returned HTTP ${code} for ${SITE_ORIGIN}/${path}"
+            fi
+          done
+
+          status=$(curl -sS -o /tmp/indexnow_resp.txt -w "%{http_code}" -X POST "https://api.indexnow.org/indexnow" \
             -H "Content-Type: application/json; charset=utf-8" \
             --data "{
-              \"host\": \"guardwam.219214.xyz\",
+              \"host\": \"${HOST}\",
               \"key\": \"${INDEXNOW_KEY}\",
-              \"keyLocation\": \"https://guardwam.219214.xyz/${INDEXNOW_KEY}.txt\",
+              \"keyLocation\": \"${SITE_ORIGIN}/${INDEXNOW_KEY}.txt\",
               \"urlList\": [
-                \"https://guardwam.219214.xyz/\",
-                \"https://guardwam.219214.xyz/zh/\",
-                \"https://guardwam.219214.xyz/llms.txt\"
+                \"${SITE_ORIGIN}/\",
+                \"${SITE_ORIGIN}/zh/\",
+                \"${SITE_ORIGIN}/llms.txt\"
               ]
-            }"
+            }")
+          echo "IndexNow HTTP status: ${status}"
+          cat /tmp/indexnow_resp.txt || true
+          if [ "${status}" != "200" ] && [ "${status}" != "202" ]; then
+            echo "::warning::IndexNow returned unexpected HTTP ${status}"
+          fi

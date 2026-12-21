@@ -1,8 +1,12 @@
 ---
+interface Props {
+  id?: string;
+}
 
+const { id } = Astro.props;
 ---
 
-<figure>
+<figure id={id}>
   <div class="flex w-full justify-center **:my-0">
     <slot name="figure" />
   </div>

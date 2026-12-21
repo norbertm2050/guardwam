@@ -7,9 +7,16 @@ interface Props {
   alt: string;
   priority?: boolean;
   invertInDarkMode?: boolean;
+  layoutMode?: "normal" | "wide" | "two-col";
 }
 
-const { src, alt, priority = false, invertInDarkMode = false } = Astro.props;
+const {
+  src,
+  alt,
+  priority = false,
+  invertInDarkMode = false,
+  layoutMode = "normal",
+} = Astro.props;
 
 let image: ImageMetadata;
 
@@ -18,14 +25,38 @@ if (typeof src === "string") {
 } else {
   image = src;
 }
+
+const configByMode = {
+  normal: {
+    widths: [520, 800, 1120],
+    sizes: "(max-width: 840px) calc(100vw - 3rem), 800px",
+  },
+  wide: {
+    widths: [720, 1200, 1680],
+    sizes: "(max-width: 1640px) calc(100vw - 3rem), 1600px",
+  },
+  "two-col": {
+    widths: [400, 680, 960],
+    sizes: "(max-width: 768px) calc(100vw - 3rem), 400px",
+  },
+} as const;
+
+const chosen = configByMode[layoutMode];
+const widths: number[] = [...chosen.widths].filter((w) => w < image.width);
+if (!widths.includes(image.width)) {
+  widths.push(image.width);
+}
 ---
 
 <AstroPicture
-  class={`rounded-lg max-h-[calc(100svh-3rem)] max-w-full w-min mx-auto ${invertInDarkMode ? "dark:invert" : ""}`}
+  class={`rounded-lg max-h-[calc(100svh-3rem)] max-w-full w-auto mx-auto ${invertInDarkMode ? "dark:invert" : ""}`}
   src={image}
   alt={alt}
-  layout="constrained"
-  formats={["avif", "webp"]}
-  priority={priority}
-  fit="contain"
+  widths={widths}
+  sizes={chosen.sizes}
+  formats={["avif"]}
+  fallbackFormat="webp"
+  loading={priority ? "eager" : "lazy"}
+  decoding={priority ? "sync" : "async"}
+  fetchpriority={priority ? "high" : "auto"}
 />

@@ -5,9 +5,12 @@ export const GET: APIRoute = ({ site }) => {
   const siteUrl = resolveSiteUrl(site);
   const body = `# GuardWAM: Open crawler policy for search engines and AI retrieval agents
 # LLM directory index: ${siteUrl}/llms.txt
-# Full markdown digest: ${siteUrl}/llms-full.txt
-# Markdown mirror: ${siteUrl}/paper.md
-# Structured JSON knowledge card: ${siteUrl}/paper-summary.json
+# Primary markdown digest: ${siteUrl}/paper.md
+# Text mirror of markdown digest: ${siteUrl}/llms-full.txt
+# Chinese markdown digest: ${siteUrl}/paper-zh.md
+# Compact facts JSON (<8 KiB): ${siteUrl}/paper-facts.json
+# Full structured JSON knowledge card: ${siteUrl}/paper-summary.json
+# Anonymous BibTeX citation: ${siteUrl}/guardwam.bib
 
 User-agent: Googlebot
 Allow: /
