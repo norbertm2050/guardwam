@@ -5,6 +5,7 @@ import LangSwitch from "../../components/LangSwitch.astro";
 import Table from "../../components/Table.astro";
 import { PAPER, resolveSiteUrl } from "../../data/paper";
 import { PAPER_ZH } from "../../data/paper-zh";
+import { buildStructuredData } from "../../lib/structured-data";
 
 import "../../styles/global.css";
 
@@ -37,161 +38,15 @@ const markdownUrl = `${siteUrl}/paper.md`;
 const zhMarkdownUrl = `${siteUrl}/paper-zh.md`;
 const factsJsonUrl = `${siteUrl}/paper-facts.json`;
 const jsonUrl = `${siteUrl}/paper-summary.json`;
-const bibUrl = `${siteUrl}/guardwam.bib`;
 const ogImageAlt =
   "GuardWAM 架构总览：冻结世界动作模型的固定动作未来采样、视界选择与展度归一化在线核验";
 
-const structuredData = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${siteUrl}/#website`,
-      url: `${siteUrl}/`,
-      name: `${PAPER.shortName} Project Page`,
-      description: PAPER.oneLinePitch,
-      inLanguage: ["en", "zh-CN"],
-    },
-    {
-      "@type": "WebPage",
-      "@id": `${canonicalUrl}#webpage`,
-      url: canonicalUrl,
-      name: title,
-      description,
-      inLanguage: "zh-CN",
-      datePublished: PAPER.sitePublished,
-      dateModified: PAPER.lastModified,
-      isPartOf: { "@id": `${siteUrl}/#website` },
-      primaryImageOfPage: {
-        "@type": "ImageObject",
-        url: ogImageUrl,
-        width: 1200,
-        height: 630,
-        caption: ogImageAlt,
-      },
-      speakable: {
-        "@type": "SpeakableSpecification",
-        cssSelector: ['[data-speakable="tldr"]', '[data-speakable="abstract"]'],
-      },
-      about: { "@id": `${siteUrl}/#scholarly-article` },
-      mainEntity: { "@id": `${siteUrl}/#scholarly-article` },
-      hasPart: [{ "@id": `${canonicalUrl}#faq` }],
-    },
-    {
-      "@type": "ScholarlyArticle",
-      "@id": `${siteUrl}/#scholarly-article`,
-      headline: PAPER.title,
-      alternativeHeadline: PAPER_ZH.title,
-      name: PAPER.title,
-      abstract: PAPER_ZH.abstract,
-      description,
-      inLanguage: "en",
-      datePublished: PAPER.year,
-      dateModified: PAPER.lastModified,
-      isAccessibleForFree: true,
-      keywords: PAPER_ZH.keywords.join(", "),
-      image: {
-        "@type": "ImageObject",
-        url: ogImageUrl,
-        width: 1200,
-        height: 630,
-        caption: ogImageAlt,
-      },
-      url: enUrl,
-      mainEntityOfPage: { "@id": `${enUrl}#webpage` },
-      associatedMedia: [
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM 中文 Markdown 摘要",
-          contentUrl: zhMarkdownUrl,
-          encodingFormat: "text/markdown",
-          inLanguage: "zh-CN",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM English Markdown digest",
-          contentUrl: markdownUrl,
-          encodingFormat: "text/markdown",
-          inLanguage: "en",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM compact facts JSON",
-          contentUrl: factsJsonUrl,
-          encodingFormat: "application/json",
-          inLanguage: "en",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM full structured JSON summary",
-          contentUrl: jsonUrl,
-          encodingFormat: "application/json",
-          inLanguage: "en",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM anonymous BibTeX citation",
-          contentUrl: bibUrl,
-          encodingFormat: "application/x-bibtex",
-          inLanguage: "en",
-        },
-      ],
-      about: [
-        { "@type": "Thing", name: "世界动作模型", alternateName: ["World Action Models", "WAM"] },
-        { "@type": "Thing", name: "机器人操作", alternateName: "Robotic Manipulation" },
-        { "@type": "Thing", name: "闭环控制", alternateName: "Closed-Loop Control" },
-        { "@type": "Thing", name: "动作分块", alternateName: "Action Chunking" },
-        { "@type": "Thing", name: "免训练自适应执行", alternateName: "Training-Free Adaptive Execution" },
-      ],
-      mentions: [
-        {
-          "@type": "SoftwareApplication",
-          name: "Motus",
-          description: "统一隐空间动作世界模型，在 10 Hz 与 H_a = 16 下以冻结权重评估。",
-          url: "https://arxiv.org/abs/2512.13030",
-        },
-        {
-          "@type": "SoftwareApplication",
-          name: "τ₀-WM",
-          alternateName: ["τ0-WM", "tau0-WM"],
-          description: "统一视频-动作世界模型，用于验证 GuardWAM 的冻结跨架构迁移能力。",
-          url: "https://arxiv.org/abs/2606.01027",
-        },
-        {
-          "@type": "Dataset",
-          name: "RoboTwin 2.0",
-          description: "包含 50 个强域随机化双臂机器人操作任务的评估基准。",
-          url: "https://arxiv.org/abs/2506.18088",
-        },
-      ],
-      citation: PAPER.citations.map((c) => ({
-        "@type": "ScholarlyArticle",
-        "@id": `${canonicalUrl}#bib-${c.key}`,
-        name: c.title,
-        datePublished: String(c.year),
-        ...(c.arxivId ? { identifier: c.arxivId } : {}),
-        creditText: `${c.authors} (${c.year}). ${c.venue}`,
-        ...(c.url ? { url: c.url } : {}),
-      })),
-    },
-    {
-      "@type": "FAQPage",
-      "@id": `${canonicalUrl}#faq`,
-      url: canonicalUrl,
-      inLanguage: "zh-CN",
-      isPartOf: { "@id": `${canonicalUrl}#webpage` },
-      mainEntity: PAPER_ZH.faqs.map((faq) => ({
-        "@type": "Question",
-        "@id": `${canonicalUrl}#${faq.id}`,
-        name: faq.question,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: faq.answer,
-        },
-      })),
-    },
-  ],
-};
+const structuredData = buildStructuredData(siteUrl, "zh", {
+  title,
+  description,
+  ogImageUrl,
+  ogImageAlt,
+});
 ---
 
 <!doctype html>
@@ -215,7 +70,6 @@ const structuredData = {
     <link rel="alternate" type="text/markdown" title="GuardWAM English Markdown (paper.md)" href={markdownUrl} />
     <link rel="alternate" type="application/json" title="GuardWAM Compact Facts JSON" href={factsJsonUrl} />
     <link rel="alternate" type="application/json" title="GuardWAM Full Structured JSON" href={jsonUrl} />
-    <link rel="alternate" type="application/x-bibtex" title="GuardWAM Anonymous BibTeX" href={bibUrl} />
     <meta name="citation_title" content={PAPER.title} />
     <meta name="citation_author" content={PAPER.bibtexAuthor} />
     <meta name="citation_publication_date" content={PAPER.year} />

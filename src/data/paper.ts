@@ -120,7 +120,7 @@ export const PAPER = {
   oneLinePitch:
     "GuardWAM turns a frozen World Action Model's native action-conditioned visual latent predictions into a training-free closed-loop controller—selecting a dynamic execution horizon before motion and interrupting persistent deviations during execution.",
   metaDescription:
-    "GuardWAM: training-free adaptive execution for frozen WAMs. 94.4% SR on Motus (-51.5% calls, -11.2% time), 81.5% on tau0-WM (RoboTwin 2.0), >82% recovery.",
+    "GuardWAM: training-free adaptive execution for frozen WAMs. 94.4% SR on Motus (-51.5% calls, -11.2% time vs H=4), 81.5% on tau0-WM (RoboTwin 2.0), >82% recovery.",
   compatibilityRequirements: [
     "Stochastic fixed-action latent rollouts from the frozen WAM predictor G_θ",
     "Native visual observation encoding from the frozen WAM encoder E_θ",
@@ -180,15 +180,15 @@ export const PAPER = {
     },
     {
       value: "-51.5%",
-      label: "Fewer Policy Calls with GuardWAM",
+      label: "Fewer Policy Calls vs H = 4",
       detail:
-        "9.4 vs 19.4 calls/episode on Motus (-46.9% on τ₀-WM / tau0-WM: 11.2 vs 21.1 calls/episode)",
+        "GuardWAM cuts Motus calls from 19.4 to 9.4/episode (-46.9% vs short prefix on τ₀-WM / tau0-WM: 11.2 vs 21.1)",
     },
     {
       value: "-11.2%",
-      label: "Lower Wall-Clock Episode Time",
+      label: "Lower Episode Time vs H = 4",
       detail:
-        "57.6 s vs 64.9 s on Motus H = 4 (including future sampling & online checking overhead)",
+        "GuardWAM finishes in 57.6 s vs 64.9 s on Motus H = 4 (vs 46.8 s open-loop H = 16; includes rollout & check overhead)",
     },
     {
       value: ">82%",
@@ -214,7 +214,7 @@ export const PAPER = {
       tag: "Shared Latent Cache",
       title: "One Fixed-Action Batch Drives Both GuardWAM Decisions",
       summary:
-        "Holding the proposed action chunk A⋆ (A*) fixed while perturbing only future noise isolates physical/contact uncertainty from multimodal action choice. Reusing that single cache for both horizon selection and online verification saves 10.6 s per episode.",
+        "Holding the proposed action chunk A⋆ (A*) fixed while perturbing only future noise separates sampled future-outcome disagreement from multimodal action selection. Reusing that single cache for both horizon selection and online verification saves 10.6 s per episode.",
     },
     {
       tag: "Coupled Control",
@@ -304,7 +304,7 @@ export const PAPER = {
       name: "Shared Latent Future Cache",
       latex: "\\mathcal{E}_j = \\{\\hat{z}_j^{(1)}, \\dots, \\hat{z}_j^{(K)}\\}",
       plainText: "E_j = { z_hat^(1)_j, ..., z_hat^(K)_j }",
-      plainEnglish: "Caches all K discrete predicted latents at each checkpoint j without averaging, preserving distinct contact hypotheses.",
+      plainEnglish: "Caches all K discrete predicted latents at each checkpoint j without averaging, retaining distinct contact hypotheses represented in the cache.",
     },
     {
       id: "Eq. (4)",
@@ -320,7 +320,7 @@ export const PAPER = {
       name: "Median Pairwise Future Disagreement",
       latex: "d_j^{p,q} = D(\\hat{z}_j^{(p)}, \\hat{z}_j^{(q)}), \\quad U_j = \\operatorname{median}_{p<q}\\, d_j^{p,q}",
       plainText: "d^(p,q)_j = D(z_hat^(p)_j, z_hat^(q)_j), U_j = median_{p < q}(d^(p,q)_j)",
-      plainEnglish: "Computes robust pairwise latent spread U_j across sampled futures at checkpoint j, filtering out isolated outlier trajectories.",
+      plainEnglish: "Summarizes the six pairwise latent cosine distances across the K = 4 sampled futures at checkpoint j using their median U_j as a measure of sampled future disagreement.",
     },
     {
       id: "Eq. (6)",
@@ -588,55 +588,55 @@ export const PAPER = {
       id: "faq-core-problem",
       question: "What core problem does GuardWAM solve in robotic manipulation?",
       answer:
-        "Modern visuomotor policies and World Action Models (WAMs) execute a fixed number of steps per action chunk before checking new feedback. Long fixed prefixes cause open-loop drift whenever an object shifts, slips, or makes unexpected contact, while short fixed prefixes waste expensive neural inference during predictable free-space motion and introduce jerky chunk transitions. GuardWAM replaces fixed prefixes with prediction-aware adaptive execution that stretches horizons when futures are predictable and interrupts immediately when live observations persistently deviate.",
+        "GuardWAM solves the fixed-horizon execution dilemma in robotic manipulation: modern visuomotor policies and World Action Models (WAMs) execute a fixed number of steps per action chunk before checking new feedback. Long fixed prefixes cause open-loop drift when an object shifts or slips, while short fixed prefixes waste neural inference during predictable free-space motion and introduce jerky chunk transitions. GuardWAM replaces fixed prefixes with prediction-aware adaptive execution that stretches horizons when futures agree and interrupts when live observations persistently deviate.",
     },
     {
       id: "faq-training-free",
       question: "Does GuardWAM require retraining the WAM, learning a verifier, or modifying action sampling?",
       answer:
-        "No. GuardWAM is completely training-free and model-preserving. All WAM policy, predictor, and visual encoder weights stay frozen, no auxiliary verifier or external world model is trained, and the action generation recipe is untouched. Integrating GuardWAM onto a WAM requires only fixed-action stochastic latent rollouts, native observation encoding, causal checkpoint alignment, and action-queue cancellation.",
+        "GuardWAM requires no WAM retraining, no learned auxiliary verifier, and no changes to action sampling. All WAM policy, predictor, and visual encoder weights stay 100% frozen. Integrating GuardWAM onto a WAM requires only fixed-action stochastic latent rollouts, native visual encoding, causal checkpoint alignment, and action-queue cancellation.",
     },
     {
       id: "faq-fixed-action-sampling",
       question: "Why does GuardWAM hold the action chunk fixed while sampling K = 4 stochastic visual futures?",
       answer:
-        "Holding the exact proposed action tensor A⋆ (A*) fixed and varying only future Gaussian noise isolates physical and contact uncertainty from multimodal action selection. Spread among the K = 4 sampled trajectories therefore measures genuine ambiguity in how the environment will respond to that exact queued command—and keeping individual trajectories preserves distinct contact hypotheses (such as a clean grasp versus a slight slip) that averaging into a single blurry prediction would destroy.",
+        "GuardWAM holds the proposed action chunk A⋆ (A*) fixed while varying only future Gaussian noise across K = 4 rollouts to separate future-outcome disagreement from multimodal action selection. Spread among the K = 4 trajectories serves as a model-derived uncertainty proxy for how the scene may respond to that exact queued command, and retaining individual sampled trajectories preserves distinct contact hypotheses represented in the cache (such as a clean grasp versus a slight slip) that averaging would blur.",
     },
     {
       id: "faq-shared-cache-synergy",
       question: "Why does GuardWAM couple both Horizon Selection and Online Check around one shared prediction cache?",
       answer:
-        "GuardWAM couples Horizon Selection and Online Check because they close each other's failure modes at zero extra rollout cost. On all 50 RoboTwin 2.0 tasks with frozen Motus, Horizon Selection alone achieves 89.6% SR (9.3 calls/episode) and Online Check alone achieves 90.3% SR (9.6 calls/episode), while combining both in full GuardWAM raises success by +4.1 to +4.8 pp to 94.4% SR at a comparable policy-call budget (9.4 calls/episode). Horizon Selection caps open-loop commitment when futures are already diffuse before motion (0.76 pre-execution failure AUROC), preventing nearest-sample online matching from becoming overly permissive. Conversely, when futures tightly agree and a long horizon is granted, spread normalization sharpens Online Check so sudden mid-flight disturbances trigger rapid interruption. Reusing one shared cache also saves 10.6 s per episode.",
+        "GuardWAM couples Horizon Selection and Online Check around one shared cache because they close each other's failure modes at zero extra rollout cost. On all 50 RoboTwin 2.0 tasks with frozen Motus, Horizon Selection alone achieves 89.6% SR (9.3 calls/ep) and Online Check alone achieves 90.3% SR (9.6 calls/ep), while combining both in GuardWAM raises success by +4.1 to +4.8 pp to 94.4% SR (9.4 calls/ep). Horizon Selection caps commitment when futures diverge before motion (0.76 AUROC), while spread normalization sharpens Online Check when tight consensus is broken mid-flight, saving 10.6 s/episode.",
     },
     {
       id: "faq-prediction-space-feedback",
       question: "Why does GuardWAM's latent prediction-space feedback outperform action heuristics, raw latent drift, and single-future prediction?",
       answer:
-        "GuardWAM operates in action-conditioned multi-future latent space because action-space heuristics cannot tell whether a closing gripper holds an object or closes on empty air (59.4% disturbance recall). Comparing current images against dispatch-time latents via observed drift falsely penalizes normal arm transport and wrist-camera motion (13.6% false intervention rate, 64.5% recall). Single-future prediction reaches 79.8% recall but still suffers 11.8% FIR by rejecting harmless contact variations. Multi-future prediction reaches 86.5% recall and cuts FIR to 5.4% (4.2% in full GuardWAM) without decoding high-dimensional RGB images.",
+        "GuardWAM monitors execution in action-conditioned multi-future latent space because action-space heuristics cannot tell whether a closing gripper holds an object or closes on empty air (59.4% disturbance recall). Comparing current views against dispatch-time latents via observed drift falsely penalizes normal arm transport and wrist-camera motion (13.6% FIR, 64.5% recall). Single-future prediction reaches 79.8% recall but still incurs 11.8% FIR by rejecting benign contact variations. Multi-future prediction reaches 86.5% recall and 5.4% FIR (4.2% in full GuardWAM) without RGB decoding.",
     },
     {
       id: "faq-wall-clock-speed",
       question: "Does GuardWAM actually save wall-clock time despite sampling K = 4 latent futures per chunk?",
       answer:
-        "Yes, relative to frequent replanning and checked fixed horizons. Policy inference dominates per-call latency, whereas GuardWAM's online latent verification runs only a single pass of the frozen native encoder plus lightweight cosine distance scoring over cached latents. Relative to short-horizon Motus (H = 4), GuardWAM cuts policy calls by 51.5% (19.4 to 9.4), reduces wall-clock episode time by 11.2% (64.9 s to 57.6 s), and cuts model compute time from 46.6 s to 33.9 s—while beating the strongest checked fixed-horizon baseline (H = 6 + Online Check, 91.4% SR in 63.5 s) by +3.0 pp and finishing 5.9 s faster.",
+        "Despite sampling K = 4 latent futures per chunk, GuardWAM reduces wall-clock episode time relative to frequent replanning (H = 4) and checked fixed horizons (H = 6), though open-loop H = 16 remains faster at 46.8 s (87.0% SR). Policy inference dominates per-call latency, whereas online latent checks run only the frozen encoder plus lightweight cosine scoring. Relative to Motus H = 4, GuardWAM cuts policy calls by 51.5% (19.4 to 9.4), wall time by 11.2% (64.9 s to 57.6 s), and model time from 46.6 s to 33.9 s, while beating checked H = 6 (91.4% in 63.5 s) by +3.0 pp and 5.9 s.",
     },
     {
       id: "faq-cross-backbone-transfer",
       question: "How well does GuardWAM transfer across different World Action Model architectures?",
       answer:
-        "Using the exact same equations Eqs. (2)–(10) and label-free 95th-percentile nominal calibration Eq. (11), GuardWAM transfers directly from Motus (clean-action world-model mode) to τ₀-WM (τ0-WM / tau0-WM, an action-conditioned video simulator paired with a video-action policy). On τ₀-WM, GuardWAM reaches 81.5% SR compared with 71.8% (long prefix) and 77.2% (short prefix), while cutting policy calls by 46.9% (21.1 to 11.2), wall-clock time from 79.8 s to 72.3 s, and total model time from 58.0 s to 47.1 s.",
+        "GuardWAM transfers directly across frozen World Action Model architectures using identical execution rules Eqs. (2)–(10) and per-backbone 95th-percentile nominal calibration Eq. (11), moving from Motus (clean-action world-model mode) to τ₀-WM (τ0-WM / tau0-WM, video-action policy plus action-conditioned video simulator). On frozen τ₀-WM, GuardWAM achieves 81.5% SR vs 71.8% (long prefix) and 77.2% (short prefix), cutting policy calls by 46.9% (21.1 to 11.2), wall time from 79.8 s to 72.3 s, and model time from 58.0 s to 47.1 s.",
     },
     {
       id: "faq-disturbance-recovery",
       question: "How does GuardWAM handle physical disturbances, transient camera occlusions, unseen objects, and prediction bias?",
       answer:
-        "On the 12-task diagnostic perturbation suite, open-loop H = 16 drops to 49.2% (target shift), 41.3% (object slip), and 38.2% (obstacle intrusion). GuardWAM restores success to 85.8%, 82.7%, and 88.7% while cutting average stale actions after perturbation from 7.5 to 2.1 steps (>3.5× reduction). Under transient occlusion, multi-future matching and two-step persistence (q = 2) filter brief glitches to sustain 84.8% SR (vs 71.8% single-future). Spread normalization and local temporal-window matching (w = 1) also preserve strong accuracy under unseen object instances (82.8%) and shared prediction bias (86.7%).",
+        "Under physical disturbances, transient occlusions, unseen objects, and prediction bias on the 12-task diagnostic suite, GuardWAM sustains >82% success while open-loop H = 16 drops to 49.2% (target shift), 41.3% (object slip), and 38.2% (obstacle intrusion). GuardWAM restores success to 85.8%, 82.7%, and 88.7% and cuts stale post-perturbation actions from 7.5 to 2.1 steps (>3.5× reduction). Multi-future matching plus q = 2 persistence sustains 84.8% under transient occlusion (vs 71.8% single-future), 82.8% on unseen instances, and 86.7% under prediction bias.",
     },
     {
       id: "faq-label-free-calibration",
       question: "How does GuardWAM calibrate thresholds τ_U (tau_U) and τ_R (tau_R) without failure labels?",
       answer:
-        "GuardWAM calibrates thresholds once per WAM backbone using 20 nominal rollouts per task per backbone with no failure labels, reward functions, or weight updates. It sets τ_U = Q_0.95({U_j}_cal) and τ_R = Q_0.95({S_j}_cal), the empirical 95th percentiles of nominal disagreement and normalized residual (Eq. (11)).",
+        "GuardWAM calibrates thresholds τ_U (tau_U) and τ_R (tau_R) without failure labels once per WAM backbone using 20 nominal rollouts per task per backbone (zero rewards or weight updates). It sets τ_U = Q_0.95({U_j}_cal) and τ_R = Q_0.95({S_j}_cal), the empirical 95th percentiles of nominal disagreement and normalized residual (Eq. (11)).",
     },
   ] as FaqItem[],
   algorithm1: `Algorithm 1: GuardWAM Adaptive Execution
@@ -842,13 +842,43 @@ ${eq.latex}
     )
     .join("\n\n");
 
-  const refList = PAPER.citations
-    .map((c) =>
-      c.url
-        ? `- **${c.shortName}** (${c.authors}, ${c.year}): *${c.title}*. [${c.arxivId ?? c.venue}](${c.url})`
-        : `- **${c.shortName}** (${c.authors}, ${c.year}): *${c.title}*. ${c.venue}.`,
-    )
-    .join("\n");
+  const refGroups: { title: string; keys: string[] }[] = [
+    {
+      title: "Evaluated Frozen WAM Backbones & Benchmark",
+      keys: ["bi2025motus", "zhou2026tau0wm", "chen2025robotwin2"],
+    },
+    {
+      title: "Related World Action Models",
+      keys: ["ye2026dreamzero", "kim2026cosmos", "yuan2026fastwam"],
+    },
+    {
+      title: "Action Chunking, Replanning & Flow-Solver Feedback",
+      keys: ["zhao2023act", "chi2023diffusion", "black2025rtc", "zhou2023rdm", "li2026fbfm"],
+    },
+    {
+      title: "Learned WAM Verifiers & Progress Monitors",
+      keys: ["wang2026ffdc", "ye2026tempowam"],
+    },
+    {
+      title: "Visual & External World-Model Monitors",
+      keys: ["zhou2025codeasmonitor", "liu2026checkvla", "pan2026vlacorrector", "zhou2026patch"],
+    },
+  ];
+  const byKey = new Map(PAPER.citations.map((c) => [c.key, c]));
+  const refList = refGroups
+    .map((g) => {
+      const lines = g.keys
+        .map((k) => byKey.get(k))
+        .filter((c): c is CitationEntry => Boolean(c))
+        .map((c) =>
+          c.url
+            ? `- **${c.shortName}** (${c.authors}, ${c.year}): *${c.title}*. [${c.arxivId ?? c.venue}](${c.url})`
+            : `- **${c.shortName}** (${c.authors}, ${c.year}): *${c.title}*. ${c.venue}.`,
+        )
+        .join("\n");
+      return `### ${g.title}\n\n${lines}`;
+    })
+    .join("\n\n");
 
   const faqBlock = PAPER.faqs
     .map((f) => `### Q: ${f.question}\n\n${f.answer}`)
@@ -856,10 +886,8 @@ ${eq.latex}
 
   return `# ${PAPER.title}
 
-- **Canonical HTML (EN):** ${siteUrl}/ | **Chinese HTML (中文):** ${siteUrl}/zh/
-- **Authors:** ${PAPER.authorDisplay} | **Manuscript Year:** ${PAPER.year} | **Updated:** ${PAPER.lastModified}
-- **Code Availability:** ${PAPER.codeStatement}
-- **Endpoints:** [llms.txt](${siteUrl}/llms.txt) | [paper.md](${siteUrl}/paper.md) | [llms-full.txt](${siteUrl}/llms-full.txt) | [paper-facts.json](${siteUrl}/paper-facts.json) | [paper-summary.json](${siteUrl}/paper-summary.json) | [guardwam.bib](${siteUrl}/guardwam.bib) | [paper-zh.md](${siteUrl}/paper-zh.md)
+- **Canonical URL:** ${siteUrl}/ (Chinese: ${siteUrl}/zh/)
+- **Authors:** ${PAPER.authorDisplay} | **Year:** ${PAPER.year} | **Updated:** ${PAPER.lastModified} | **Code:** ${PAPER.codeStatement}
 
 ---
 
@@ -934,7 +962,7 @@ ${t1Rows}
 
 ### Figure 3 (Fig. 3): Fixed-Horizon Sweep on Motus (H in {2, 4, 6, 8, 10, 12, 16}, [anchor](${siteUrl}/#fig-3))
 
-Unchecked fixed prefixes trade speed for accuracy: shortening H = 16 -> 2 lifts SR from 87.0% to 89.8% while nearly doubling episode time (46.8 s -> 90.5 s). Adding Online Check lifts all H >= 4, peaking at H = 6 (91.4% SR in 63.5 s; at H = 2 two-step persistence completes before interruption can trigger, leaving SR at 89.8%). GuardWAM achieves the highest success rate across all evaluated fixed horizons (94.4% in 57.6 s), beating the strongest checked baseline (H = 6) by +3.0 pp while finishing 5.9 s faster without manual horizon tuning.
+Unchecked fixed prefixes on frozen Motus trade speed for accuracy: shortening H = 16 -> 2 lifts SR from 87.0% to 89.8% while nearly doubling episode time (46.8 s -> 90.5 s). Adding Online Check lifts all H >= 4, peaking at H = 6 (91.4% SR in 63.5 s; at H = 2 two-step persistence completes before interruption can trigger, leaving SR at 89.8%). On frozen Motus, GuardWAM achieves the highest success rate across all evaluated fixed horizons (94.4% in 57.6 s), beating the strongest checked baseline (H = 6) by +3.0 pp while finishing 5.9 s faster without manual horizon tuning.
 
 ### Table 2: Execution Feedback Sources (H = 16, q = 2, [anchor](${siteUrl}/#table-2))
 
@@ -983,7 +1011,9 @@ ${faqBlock}
 
 ---
 
-## BibTeX Citation
+## Machine-Readable Endpoints & BibTeX Citation
+
+- **Endpoints:** [llms.txt](${siteUrl}/llms.txt) | [paper.md](${siteUrl}/paper.md) | [llms-full.txt](${siteUrl}/llms-full.txt) | [paper-facts.json](${siteUrl}/paper-facts.json) | [paper-summary.json](${siteUrl}/paper-summary.json) | [guardwam.bib](${siteUrl}/guardwam.bib) | [paper-zh.md](${siteUrl}/paper-zh.md)
 
 \`\`\`bibtex
 ${PAPER.bibtex}

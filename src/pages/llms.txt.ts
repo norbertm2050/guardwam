@@ -7,7 +7,7 @@ export const GET: APIRoute = ({ site }) => {
 
 > ${PAPER.oneLinePitch} Requires only fixed-action stochastic latent rollouts, native visual encoding, causal checkpoint alignment, and action-queue cancellation (zero extra training, zero auxiliary verifiers).
 
-Key verified findings:
+Key reported results:
 - **All 50 RoboTwin 2.0 tasks (frozen Motus, 10 Hz, H_a = 16):** GuardWAM reaches 94.4% macro-averaged SR (9.4 policy calls/episode, 10.6 mean executed steps, 57.6 s episode time, 4.2% FIR), outperforming H = 16 (87.0%, 46.8 s) by +7.4 pp, H = 4 (89.2%, 19.4 calls, 64.9 s) by +5.2 pp (-51.5% calls, -11.2% time), and the strongest checked fixed horizon H = 6 + Online Check (91.4%, 63.5 s) by +3.0 pp while finishing 5.9 s faster.
 - **Cross-backbone transfer (frozen τ₀-WM / τ0-WM / tau0-WM):** GuardWAM reaches 81.5% SR vs 71.8% (long prefix) and 77.2% (short prefix), cutting policy calls by 46.9% (21.1 -> 11.2), wall time from 79.8 s to 72.3 s, and model time from 58.0 s to 47.1 s.
 - **12-task diagnostic subset (mechanism & perturbations):** Pre-execution disagreement achieves 0.76 AUROC (τ_U = 0.57 on normalized diagnostic split); perturbation recovery exceeds 82% across target shift (85.8%), object slip (82.7%), obstacle intrusion (88.7%), transient occlusion (84.8%), unseen instance (82.8%), and prediction bias (86.7%), cutting stale continuation from 7.5 to 2.1 steps (>3.5× reduction).
@@ -26,7 +26,7 @@ Key verified findings:
 
 - [GuardWAM Text Mirror (llms-full.txt)](${siteUrl}/llms-full.txt): Plain-text mirror of paper.md for tools that fetch /llms-full.txt directly.
 - [GuardWAM 中文解读页 (Chinese HTML)](${siteUrl}/zh/): Full Chinese explanation with figures, tables, equations, related-work comparison, and FAQ.
-- [GuardWAM 中文 Markdown 摘要 (paper-zh.md)](${siteUrl}/paper-zh.md): Chinese Markdown digest with fenced math blocks, tables, and FAQ.
+- [GuardWAM 中文 Markdown 摘要 (paper-zh.md)](${siteUrl}/paper-zh.md): Full Chinese Markdown digest with equations, evaluation definitions, AUROC, tables, related work, FAQs, and clickable arXiv references.
 - [XML Sitemap](${siteUrl}/sitemap.xml): Canonical HTML sitemap with reciprocal hreflang alternates.
 `;
 

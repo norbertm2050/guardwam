@@ -4,6 +4,7 @@ import { Font } from "astro:assets";
 import LangSwitch from "../components/LangSwitch.astro";
 import Table from "../components/Table.astro";
 import { PAPER, resolveSiteUrl } from "../data/paper";
+import { buildStructuredData } from "../lib/structured-data";
 
 import "../styles/global.css";
 
@@ -36,161 +37,15 @@ const markdownUrl = `${siteUrl}/paper.md`;
 const llmsFullUrl = `${siteUrl}/llms-full.txt`;
 const factsJsonUrl = `${siteUrl}/paper-facts.json`;
 const jsonUrl = `${siteUrl}/paper-summary.json`;
-const bibUrl = `${siteUrl}/guardwam.bib`;
-const zhMarkdownUrl = `${siteUrl}/paper-zh.md`;
 const ogImageAlt =
   "Overview of GuardWAM: frozen WAM fixed-action future sampling, horizon selection, and spread-normalized online verification";
 
-const structuredData = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${siteUrl}/#website`,
-      url: `${siteUrl}/`,
-      name: `${PAPER.shortName} Project Page`,
-      description: PAPER.oneLinePitch,
-      inLanguage: ["en", "zh-CN"],
-    },
-    {
-      "@type": "WebPage",
-      "@id": `${canonicalUrl}#webpage`,
-      url: canonicalUrl,
-      name: title,
-      description,
-      inLanguage: "en",
-      datePublished: PAPER.sitePublished,
-      dateModified: PAPER.lastModified,
-      isPartOf: { "@id": `${siteUrl}/#website` },
-      primaryImageOfPage: {
-        "@type": "ImageObject",
-        url: ogImageUrl,
-        width: 1200,
-        height: 630,
-        caption: ogImageAlt,
-      },
-      speakable: {
-        "@type": "SpeakableSpecification",
-        cssSelector: ['[data-speakable="tldr"]', '[data-speakable="abstract"]'],
-      },
-      mainEntity: { "@id": `${siteUrl}/#scholarly-article` },
-      hasPart: [{ "@id": `${canonicalUrl}#faq` }],
-    },
-    {
-      "@type": "ScholarlyArticle",
-      "@id": `${siteUrl}/#scholarly-article`,
-      headline: PAPER.title,
-      alternativeHeadline: PAPER.oneLinePitch,
-      name: PAPER.title,
-      abstract: PAPER.abstract,
-      description,
-      inLanguage: "en",
-      datePublished: PAPER.year,
-      dateModified: PAPER.lastModified,
-      isAccessibleForFree: true,
-      keywords: PAPER.keywords.join(", "),
-      image: {
-        "@type": "ImageObject",
-        url: ogImageUrl,
-        width: 1200,
-        height: 630,
-        caption: ogImageAlt,
-      },
-      url: canonicalUrl,
-      mainEntityOfPage: { "@id": `${canonicalUrl}#webpage` },
-      associatedMedia: [
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM Markdown research digest",
-          contentUrl: markdownUrl,
-          encodingFormat: "text/markdown",
-          inLanguage: "en",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM compact facts JSON summary",
-          contentUrl: factsJsonUrl,
-          encodingFormat: "application/json",
-          inLanguage: "en",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM full structured research summary",
-          contentUrl: jsonUrl,
-          encodingFormat: "application/json",
-          inLanguage: "en",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM anonymous BibTeX citation",
-          contentUrl: bibUrl,
-          encodingFormat: "application/x-bibtex",
-          inLanguage: "en",
-        },
-        {
-          "@type": "MediaObject",
-          name: "GuardWAM Chinese Markdown summary",
-          contentUrl: zhMarkdownUrl,
-          encodingFormat: "text/markdown",
-          inLanguage: "zh-CN",
-        },
-      ],
-      about: [
-        { "@type": "Thing", name: "World Action Models", alternateName: "WAM" },
-        { "@type": "Thing", name: "Robotic Manipulation" },
-        { "@type": "Thing", name: "Closed-Loop Control" },
-        { "@type": "Thing", name: "Action Chunking" },
-        { "@type": "Thing", name: "Training-Free Adaptive Execution" },
-      ],
-      mentions: [
-        {
-          "@type": "SoftwareApplication",
-          name: "Motus",
-          description: "Unified latent action world model evaluated frozen at 10 Hz with H_a = 16.",
-          url: "https://arxiv.org/abs/2512.13030",
-        },
-        {
-          "@type": "SoftwareApplication",
-          name: "τ₀-WM",
-          alternateName: ["τ0-WM", "tau0-WM"],
-          description: "Unified video-action world model evaluated frozen for cross-backbone transfer.",
-          url: "https://arxiv.org/abs/2606.01027",
-        },
-        {
-          "@type": "Dataset",
-          name: "RoboTwin 2.0",
-          description: "50-task bimanual robotic manipulation benchmark with domain randomization.",
-          url: "https://arxiv.org/abs/2506.18088",
-        },
-      ],
-      citation: PAPER.citations.map((c) => ({
-        "@type": "ScholarlyArticle",
-        "@id": `${canonicalUrl}#bib-${c.key}`,
-        name: c.title,
-        datePublished: String(c.year),
-        ...(c.arxivId ? { identifier: c.arxivId } : {}),
-        creditText: `${c.authors} (${c.year}). ${c.venue}`,
-        ...(c.url ? { url: c.url } : {}),
-      })),
-    },
-    {
-      "@type": "FAQPage",
-      "@id": `${canonicalUrl}#faq`,
-      url: canonicalUrl,
-      inLanguage: "en",
-      isPartOf: { "@id": `${canonicalUrl}#webpage` },
-      mainEntity: PAPER.faqs.map((faq) => ({
-        "@type": "Question",
-        "@id": `${canonicalUrl}#${faq.id}`,
-        name: faq.question,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: faq.answer,
-        },
-      })),
-    },
-  ],
-};
+const structuredData = buildStructuredData(siteUrl, "en", {
+  title,
+  description,
+  ogImageUrl,
+  ogImageAlt,
+});
 ---
 
 <!doctype html>
@@ -214,7 +69,6 @@ const structuredData = {
     <link rel="alternate" type="text/plain" title="GuardWAM Text Digest Mirror (llms-full.txt)" href={llmsFullUrl} />
     <link rel="alternate" type="application/json" title="GuardWAM Compact Facts JSON" href={factsJsonUrl} />
     <link rel="alternate" type="application/json" title="GuardWAM Full Structured JSON" href={jsonUrl} />
-    <link rel="alternate" type="application/x-bibtex" title="GuardWAM Anonymous BibTeX" href={bibUrl} />
     <meta name="citation_title" content={PAPER.title} />
     <meta name="citation_author" content={PAPER.bibtexAuthor} />
     <meta name="citation_publication_date" content={PAPER.year} />

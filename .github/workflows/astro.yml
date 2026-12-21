@@ -54,75 +54,9 @@ jobs:
             --base "${{ steps.pages.outputs.base_path }}"
         working-directory: ${{ env.BUILD_PATH }}
 
-      - name: Verify built assets and required endpoints
+      - name: Verify built assets, fonts, semantics, and regression invariants
         working-directory: ${{ env.BUILD_PATH }}
-        run: |
-          python3 - << 'PY'
-          import os, re, sys, json
-
-          dist = "dist"
-          required = [
-              "index.html",
-              "zh/index.html",
-              "robots.txt",
-              "sitemap.xml",
-              "llms.txt",
-              "llms-full.txt",
-              "paper.md",
-              "paper-zh.md",
-              "paper-facts.json",
-              "paper-summary.json",
-              "guardwam.bib",
-              "google47ead1f852288647.html",
-              "8a4f2c91d7e64b039f5a1e2c8d3b7049.txt",
-              ".nojekyll",
-          ]
-          missing = [f for f in required if not os.path.isfile(os.path.join(dist, f))]
-          if missing:
-              print("ERROR missing required files:", missing)
-              sys.exit(1)
-
-          # Validate JSON files and compact facts size
-          facts_path = os.path.join(dist, "paper-facts.json")
-          facts_bytes = os.path.getsize(facts_path)
-          json.load(open(facts_path))
-          json.load(open(os.path.join(dist, "paper-summary.json")))
-          print(f"paper-facts.json size: {facts_bytes} B")
-          assert facts_bytes <= 8192, f"paper-facts.json exceeds 8 KiB: {facts_bytes}"
-
-          # Check every local asset referenced in HTML and CSS exists in dist/
-          ref_errors = []
-          for html_rel in ["index.html", "zh/index.html"]:
-              html = open(os.path.join(dist, html_rel), encoding="utf-8").read()
-              # Extract href/src/srcset/url() pointing to /_astro/ or /favicon.svg or /og-image.png
-              urls = set(re.findall(r'(?:href|src)="(/[^"?#]+)"', html))
-              for ss in re.findall(r'srcset="([^"]+)"', html):
-                  for part in ss.split(","):
-                      u = part.strip().split()[0]
-                      if u.startswith("/"):
-                          urls.add(u)
-              for u in re.findall(r'url\((/_astro/[^)]+)\)', html):
-                  urls.add(u.strip("'\""))
-              for u in sorted(urls):
-                  if u.endswith("/"):
-                      target = os.path.join(dist, u.lstrip("/"), "index.html")
-                  else:
-                      target = os.path.join(dist, u.lstrip("/"))
-                  if not os.path.isfile(target):
-                      ref_errors.append((html_rel, u))
-          for root_dir, _, files in os.walk(os.path.join(dist, "_astro")):
-              for fname in files:
-                  if fname.endswith(".css"):
-                      css = open(os.path.join(root_dir, fname), encoding="utf-8").read()
-                      for u in re.findall(r'url\((/[^)]+)\)', css):
-                          clean_u = u.strip("'\"")
-                          if not os.path.isfile(os.path.join(dist, clean_u.lstrip("/"))):
-                              ref_errors.append((fname, clean_u))
-          if ref_errors:
-              print("ERROR missing referenced assets:", ref_errors)
-              sys.exit(1)
-          print("All required endpoints, JSON files, fonts, CSS, and images verified in dist/.")
-          PY
+        run: python3 scripts/verify_build.py --dist dist --require-fonts --self-test
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -141,19 +75,100 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-      - name: Verify live availability & notify IndexNow
+      - name: Verify all live endpoints, fonts, OG image, redirect & notify IndexNow
         env:
           SITE_ORIGIN: ${{ needs.build.outputs.site_origin }}
         run: |
+          set -euo pipefail
           HOST="${SITE_ORIGIN#https://}"
           HOST="${HOST%/}"
-          for path in "" "zh/" "llms.txt" "paper.md" "paper-facts.json" "guardwam.bib" "${INDEXNOW_KEY}.txt"; do
-            code=$(curl -sS -o /dev/null -w "%{http_code}" "${SITE_ORIGIN}/${path}")
-            echo "Live check ${SITE_ORIGIN}/${path} -> HTTP ${code}"
-            if [ "${code}" != "200" ]; then
-              echo "::warning::Post-deploy live check returned HTTP ${code} for ${SITE_ORIGIN}/${path}"
-            fi
-          done
+
+          python3 - << 'PY'
+          import os, re, sys, time, urllib.request, urllib.error
+
+          origin = os.environ["SITE_ORIGIN"].rstrip("/")
+          indexnow_key = os.environ["INDEXNOW_KEY"]
+
+          checks = [
+              ("", "text/html"),
+              ("zh/", "text/html"),
+              ("robots.txt", "text/plain"),
+              ("sitemap.xml", "application/xml"),
+              ("llms.txt", "text/plain"),
+              ("llms-full.txt", "text/plain"),
+              ("paper.md", "text/markdown"),
+              ("paper-zh.md", "text/markdown"),
+              ("paper-facts.json", "application/json"),
+              ("paper-summary.json", "application/json"),
+              ("guardwam.bib", ""),  # GitHub Pages serves .bib as application/octet-stream
+              ("google47ead1f852288647.html", "text/html"),
+              (f"{indexnow_key}.txt", "text/plain"),
+              ("og-image.png", "image/png"),
+              ("favicon.svg", "image/svg+xml"),
+          ]
+
+          def fetch(url: str, follow: bool = True):
+              class NoRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, req, fp, code, msg, headers, newurl):
+                      return None
+              opener = urllib.request.build_opener() if follow else urllib.request.build_opener(NoRedirect)
+              req = urllib.request.Request(url, headers={"User-Agent": "GuardWAM-CI-Verifier/1.0"})
+              try:
+                  with opener.open(req, timeout=20) as resp:
+                      return resp.status, dict(resp.headers), resp.read()
+              except urllib.error.HTTPError as e:
+                  return e.code, dict(e.headers), e.read()
+
+          # Brief propagation retry loop
+          failures = []
+          root_html = ""
+          for attempt in range(1, 4):
+              failures = []
+              for path, expected_mime in checks:
+                  url = f"{origin}/{path}"
+                  code, hdrs, body = fetch(url)
+                  ctype = next((v for k, v in hdrs.items() if k.lower() == "content-type"), "")
+                  print(f"[attempt {attempt}] {url} -> HTTP {code} ({ctype}, {len(body)} B)")
+                  if code != 200 or len(body) == 0:
+                      failures.append(f"{url}: HTTP {code}, {len(body)} B")
+                  elif expected_mime and expected_mime not in ctype.lower():
+                      # Allow text/xml for sitemap.xml too
+                      if not (path == "sitemap.xml" and "xml" in ctype.lower()):
+                          failures.append(f"{url}: unexpected Content-Type '{ctype}' (expected '{expected_mime}')")
+                  if path == "" and code == 200:
+                      root_html = body.decode("utf-8", errors="replace")
+
+              # Check /zh -> /zh/ 301 redirect
+              zh_code, zh_hdrs, _ = fetch(f"{origin}/zh", follow=False)
+              zh_loc = next((v for k, v in zh_hdrs.items() if k.lower() == "location"), "")
+              print(f"[attempt {attempt}] {origin}/zh -> HTTP {zh_code} Location: {zh_loc}")
+              if zh_code != 301 or zh_loc != f"{origin}/zh/":
+                  failures.append(f"{origin}/zh: expected 301 -> {origin}/zh/, got {zh_code} -> {zh_loc}")
+
+              # Check BOTH bundled WOFF2 fonts referenced in live root HTML
+              font_urls = sorted(set(re.findall(r'url\(\s*[\'"]?(/_astro/fonts/[^\'")]+\.woff2)[\'"]?\s*\)', root_html)))
+              print(f"[attempt {attempt}] Live WOFF2 fonts discovered: {font_urls}")
+              if len(font_urls) < 2:
+                  failures.append(f"Expected >=2 live WOFF2 font URLs, found {font_urls}")
+              for fu in font_urls:
+                  fcode, fhdrs, fbody = fetch(f"{origin}{fu}")
+                  fctype = next((v for k, v in fhdrs.items() if k.lower() == "content-type"), "")
+                  print(f"[attempt {attempt}] {origin}{fu} -> HTTP {fcode} ({fctype}, {len(fbody)} B)")
+                  if fcode != 200 or "woff2" not in fctype.lower() or len(fbody) < 1000:
+                      failures.append(f"{origin}{fu}: HTTP {fcode}, {fctype}, {len(fbody)} B")
+
+              if not failures:
+                  break
+              if attempt < 3:
+                  time.sleep(6)
+
+          if failures:
+              print("LIVE VERIFICATION FAILURES:")
+              for f in failures:
+                  print("  -", f)
+              sys.exit(1)
+          print("All 15 live endpoints, 2 WOFF2 fonts, and /zh 301 redirect verified!")
+          PY
 
           status=$(curl -sS -o /tmp/indexnow_resp.txt -w "%{http_code}" -X POST "https://api.indexnow.org/indexnow" \
             -H "Content-Type: application/json; charset=utf-8" \

@@ -48,6 +48,15 @@ main {
   font-size: 1.05em;
 }
 
+.math-plain code::before,
+.math-plain code::after {
+  content: none;
+}
+
+.lead-summary > p {
+  margin: 0;
+}
+
 table caption {
   min-width: min(100%, 38rem);
 }

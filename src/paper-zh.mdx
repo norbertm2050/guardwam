@@ -10,7 +10,6 @@ import HighlightedSection from "./components/HighlightedSection.astro";
 import Figure from "./components/Figure.astro";
 import Picture from "./components/Picture.astro";
 import Wide from "./components/Wide.astro";
-import TwoColumns from "./components/TwoColumns.astro";
 import MetricGrid from "./components/MetricGrid.astro";
 import InnovationGrid from "./components/InnovationGrid.astro";
 import FaqSection from "./components/FaqSection.astro";
@@ -44,9 +43,9 @@ export const basePrefix = import.meta.env.BASE_URL.endsWith("/")
     { name: "BibTeX", url: "/guardwam.bib" },
   ]}
 >
-  <p slot="lead" data-speakable="tldr" class="m-0">
-    <strong>GuardWAM</strong> 将冻结世界动作模型（WAM）原生的视觉隐空间预测直接转化为免训练闭环控制器，通过 <strong>Horizon Selection（视界选择）</strong> 与展度归一化 <strong>Online Check（在线核验）</strong> 在 <strong>RoboTwin 2.0</strong> 全部 50 个任务上实现 Motus <strong>94.4%</strong>（策略调用 -51.5%、回合耗时 -11.2%）与 τ₀-WM（τ0-WM / tau0-WM）<strong>81.5%</strong> 成功率，12 任务物理扰动恢复率超 <strong>82%</strong>，并在<strong>挂马克杯（Mug Hanging）</strong>与<strong>放面包（Bread Placement）</strong>等精细双臂任务中稳定纠偏。
-  </p>
+  <div slot="lead" data-speakable="tldr" class="lead-summary">
+    <strong>GuardWAM</strong> 将冻结世界动作模型（WAM）原生的视觉隐空间预测直接转化为免训练闭环控制器，通过 <strong>Horizon Selection（视界选择）</strong> 与展度归一化 <strong>Online Check（在线核验）</strong> 在 <strong>RoboTwin 2.0</strong> 全 50 任务上实现 Motus <strong>94.4%</strong>（较 H = 4 调用 -51.5%、耗时 -11.2%，57.6 s vs 64.9 s）与 τ₀-WM（τ0-WM / tau0-WM）<strong>81.5%</strong> 成功率，12 任务物理扰动恢复率超 <strong>82%</strong>，并在<strong>挂马克杯（Mug Hanging）</strong>与<strong>放面包（Bread Placement）</strong>等双臂任务中稳定纠偏。
+  </div>
 </Header>
 
 <HighlightedSection>
@@ -110,7 +109,7 @@ GuardWAM 选择在动作条件多未来隐空间中监测执行，因为其他�
 
 - **动作空间分不清到底抓没抓到：** 夹爪合上是抓住了杯子还是合在了空气里，电机轨迹长得一模一样——因此动作空间启发式的扰动召回率只有 **59.4%**。
 - **拿当前画面和出发时刻比对（观测漂移）会误伤正常移动：** 机械臂正常搬运物体、移动腕部相机时画面本来就会剧烈变化，直接算漂移会导致高达 **13.6%** 的误干预率（FIR）。
-- **动作条件多未来隐空间天然分离“预期运动”与“真实错误”：** 预测隐空间直接告诉你“如果一切顺利，现在相机应该看到什么”，同时保留多个合理接触分支，无需解码高维 RGB 图像就能做到 **86.5%** 召回率与 **5.4%** 误干预率（完整 GuardWAM 进一步压低到 **4.2%**）。
+- **动作条件多未来隐空间天然分离“预期运动”与“真实错误”：** 预测隐空间直接告诉你“如果一切顺利，现在相机应该看到什么”，同时保留缓存中体现的多个不同接触假设，无需解码高维 RGB 图像就能做到 **86.5%** 召回率与 **5.4%** 误干预率（完整 GuardWAM 进一步压低到 **4.2%**）。
 
 ---
 
@@ -152,7 +151,7 @@ $$
 \mathcal{E}_j = \left\{\hat{z}_j^{(1)}, \dots, \hat{z}_j^{(K)}\right\} \tag{3}
 $$
 
-**为什么保留多条独立轨迹而不取均值？** 因为均值会把“稳稳抓住”和“轻微滑开”糊成一团；保留离散样本既守住了多模态接触假设，又让后续两个 GuardWAM 模块直接共享缓存、无需解码图像。针对 V 个相机视角（如顶视与腕部相机），将各视角隐特征展平为 x<sub>v</sub> = vec(z<sub>v</sub>)，对全部视角的余弦距离取等权平均并加入分母防除零下限 ε<sub>d</sub>（eps_d，**Eq. (4)**）：
+**为什么保留多条独立轨迹而不取均值？** 因为均值会把“稳稳抓住”和“轻微滑开”糊成一团；保留离散样本既保留了缓存中体现的不同接触假设，又让后续两个 GuardWAM 模块直接共享缓存、无需解码图像。针对 V 个相机视角（如顶视与腕部相机），将各视角隐特征展平为 x<sub>v</sub> = vec(z<sub>v</sub>)，对全部视角的余弦距离取等权平均并加入分母防除零下限 ε<sub>d</sub>（eps_d，**Eq. (4)**）：
 
 $$
 D(z, z') = \frac{1}{V} \sum_{v=1}^{V} \left(1 - \frac{x_v^\top x'_v}{\max(\|x_v\|_2 \|x'_v\|_2, \epsilon_d)}\right) \tag{4}
@@ -160,7 +159,7 @@ $$
 
 <h3 id="horizon-selection">2. Horizon Selection（视界选择）：稳时迈大步，接触前收紧步长（Eqs. (5)–(7)）</h3>
 
-执行前 GuardWAM 计算每个检查点 j 上 K 条轨迹的**中位数成对分歧** U<sub>j</sub>（天然过滤单条离群样本，**Eq. (5)**）：
+执行前 GuardWAM 对每个检查点 j 上 K = 4 条轨迹产生的六组成对距离取**中位数** U<sub>j</sub>，用以衡量采样未来之间的分歧程度（**Eq. (5)**）：
 
 $$
 d_j^{p,q} = D\left(\hat{z}_j^{(p)}, \hat{z}_j^{(q)}\right), \qquad U_j = \operatorname{median}_{p < q}\, d_j^{p,q} \tag{5}
@@ -198,7 +197,7 @@ $$
 \bigwedge_{r=j-q+1}^{j} (S_r > \tau_R) \implies \text{CANCEL SUFFIX};\ \text{REPLAN} \tag{10}
 $$
 
-<h3 id="nominal-calibration">4. 免标注分位数标定（一次标定，跨架构通用，Eq. (11)）</h3>
+<h3 id="nominal-calibration">4. 免标注分位数标定（各底座独立标定一次，执行规则跨架构通用，Eq. (11)）</h3>
 
 GuardWAM 的阈值 τ<sub>U</sub> 与 τ<sub>R</sub> 在**每个模型底座的每个任务上使用 20 条独立的正常轨迹**统计经验 **95% 分位数 Q<sub>0.95</sub> (Q0.95)**，完全不需要失败标签、奖励函数或模型更新（**Eq. (11)**）：
 
@@ -237,9 +236,9 @@ Algorithm 1 汇总了 GuardWAM 在冻结 WAM 上复用单次未来缓存完成�
 
 **GuardWAM 在 RoboTwin 2.0 全部 50 个任务上取得所有评估步长中的最高成功率，相比 H = 4 减少 51.5% 策略调用并缩短 11.2% 耗时，零改动迁移至 τ₀-WM (tau0-WM)，并在 12 任务物理扰动下保持 >82% 恢复率。**
 
-主评估在 **RoboTwin 2.0 全部 50 个任务** [@chen2025robotwin2] 的随机化协议下进行（每任务 50 个配对回合，各方法共享完全相同的初始状态与指令），机制分析与扰动实验在覆盖抓取、交接、铰接、工具使用、悬挂、堆叠和放置的 **12 任务诊断子集**上进行。所有实验均保持底座权重完全冻结，统一超参数 K = 4、H<sub>min</sub> = 2、w = 1、q = 2，每个模型底座在每个任务上使用 20 条独立正常轨迹标定 Q<sub>0.95</sub>。指标包括按任务等权宏平均成功率（SR）、每回合策略调用次数、平均执行步长、含预测与核验在内的端到端墙钟耗时、模型计算总时间，以及误干预率（FIR：在不中断重放本可正常完成的动作块上发生不必要中断的比例）。
+主评估在 **RoboTwin 2.0 全部 50 个任务** [@chen2025robotwin2] 的随机化协议下进行（每任务 50 个配对回合，各方法共享完全相同的初始状态与指令），机制分析与扰动实验在覆盖抓取、交接、铰接、工具使用、悬挂、堆叠和放置的 **12 任务诊断子集**上进行。所有实验均保持底座权重完全冻结，固定执行超参数 K = 4、H<sub>min</sub> = 2、w = 1、q = 2；阈值 τ<sub>U</sub> 与 τ<sub>R</sub> 在每个模型底座的每个任务上使用 20 条独立正常轨迹按经验 95% 分位数 Q<sub>0.95</sub> 标定一次。指标包括按任务等权宏平均成功率（SR）、每回合策略调用次数、平均执行步长、含预测与核验在内的端到端墙钟耗时、模型计算总时间，以及误干预率（FIR：在不中断重放本可正常完成的动作块上发生不必要中断的比例）。
 
-<h3 id="motus-50-tasks">1. 冻结 Motus 全 50 任务：成功率飙升，调用砍半，耗时更短（Table 1）</h3>
+<h3 id="motus-50-tasks">1. 冻结 Motus 全 50 任务：更高宏平均成功率，且相比 H = 4 调用更少、耗时更短（Table 1）</h3>
 
 在冻结 Motus（10 Hz，H<sub>a</sub> = 16）全部 50 个 RoboTwin 2.0 任务上，**GuardWAM 取得 94.4% 宏平均成功率、每回合 9.4 次策略调用、10.6 步平均执行步长、57.6 秒端到端耗时与 4.2% 误干预率**——比长步长（H = 16：87.0%，46.8 s）高 **+7.4 pp**，比短步长（H = 4：89.2%，19.4 次调用，64.9 s）高 **+5.2 pp**，同时相对 H = 4 减少 **51.5%** 策略调用并缩短 **11.2%** 回合耗时。
 
@@ -254,7 +253,7 @@ Algorithm 1 汇总了 GuardWAM 在冻结 WAM 上复用单次未来缓存完成�
 | Horizon Selection only（仅视界选择） | 89.6 | 9.3 | 10.8 | 55.4 | – |
 | **GuardWAM（完整框架）** | **94.4** | **9.4** | **10.6** | **57.6** | **4.2** |
 
-**组件协同增益：** 在相近的策略调用次数下（9.3–9.6 次/回合），同时结合 Horizon Selection（89.6% SR）与 Online Check（90.3% SR）使 GuardWAM 的成功率相比单模块再提升 **+4.1 至 +4.8 个百分点**（94.4% SR，9.4 次调用）。
+**组件协同增益：** 在冻结 Motus 上，在相近的策略调用次数下（9.3–9.6 次/回合），同时结合 Horizon Selection（89.6% SR）与 Online Check（90.3% SR）使 GuardWAM 的成功率相比单模块再提升 **+4.1 至 +4.8 个百分点**（94.4% SR，9.4 次调用）。
 
 <h3 id="pareto-frontier">2. 全部固定步长中成功率最高，且快于最强核验基线（Figure 3 / Fig. 3）</h3>
 
@@ -268,7 +267,7 @@ Algorithm 1 汇总了 GuardWAM 在冻结 WAM 上复用单次未来缓存完成�
     alt="图 3：Motus 七档固定步长扫描曲线，展示成功率随回合耗时与步长 H 的变化，GuardWAM 以 94.4% 成功率与 57.6 秒耗时高于所有固定步长配置。"
   />
   <Fragment slot="caption">
-    **图 3（Figure 3 / Fig. 3）. Motus 固定步长扫描。** 上图：成功率 vs. 回合总耗时；下图：各固定步长 H 下的成功率对比。GuardWAM 在所有评估步长中取得最高成功率，并比最强核验基线（H = 6）快 5.9 秒。
+    **图 3（Figure 3 / Fig. 3）. Motus 固定步长扫描。** 上图：成功率 vs. 回合总耗时；下图：各固定步长 H 下的成功率对比。GuardWAM 在冻结 Motus 所有评估固定步长中取得最高成功率（94.4% SR，57.6 s），相比最强核验基线（H = 6 + Online Check：91.4% SR，63.5 s）成功率高出 +3.0 pp 且快 5.9 s。
   </Fragment>
 </Figure>
 
@@ -287,35 +286,22 @@ Algorithm 1 汇总了 GuardWAM 在冻结 WAM 上复用单次未来缓存完成�
 
 <h3 id="pre-execution-disagreement">4. GuardWAM 在执行前就能嗅出接触风险（0.76 AUROC，Figure 4 / Fig. 4）</h3>
 
-**GuardWAM 的执行前未来分歧 U<sub>j</sub> 在 12 个诊断任务上达到 0.76 失败预判 AUROC。** 在 1,842 个成功动作块与 658 个失败动作块上，自由空间 `reach` 与 `align` 阶段的分歧均远低于诊断子集归一化阈值 τ<sub>U</sub> = 0.57；一旦进入 `contact`、`lift` 与 `place`，失败动作块的分歧立刻冲破阈值。论文 Sec. 4.3 报告的消融结果进一步验证了 GuardWAM 的每项设计：
+**GuardWAM 的执行前未来分歧 U<sub>j</sub> 在 12 个诊断任务上达到 0.76 失败预判 AUROC。** 在 1,842 个成功动作块与 658 个失败动作块上，自由空间 `reach` 与 `align` 阶段的分歧均远低于诊断子集归一化阈值 τ<sub>U</sub> = 0.57；一旦进入 `contact`、`lift` 与 `place`，失败动作块的分歧立刻冲破阈值。论文 Sec. 4.3 报告的消融结果量化了 GuardWAM 各设计的贡献：
 - **共享预测缓存：** 相比重复采样，每回合节省 **10.6 s**。
 - **展度归一化：** 将误干预率（FIR）从 **8.3% 减半至 4.2%**。
 - **两步持续确认（q = 2）：** 将误停率从 **9.2% 降至 4.2%**。
 
-<TwoColumns>
-  <Figure id="fig-4" slot="left">
-    <Picture
-      slot="figure"
-      src={fig4Disagreement}
-      layoutMode="two-col"
-      alt="图 4：12 个诊断任务五个阶段（reach 到 place）上的归一化未来分歧 U_j，接触后失败动作块显著高于诊断阈值 tau_U = 0.57（AUROC 0.76）。"
-    />
-    <Fragment slot="caption">
-      **图 4（Figure 4 / Fig. 4）. GuardWAM 分阶段未来分歧分布。** 1,842 个成功块与 658 个失败块在五个阶段的 U<sub>j</sub> 均值与标准差；GuardWAM 在临近接触与放置时清晰分离风险（0.76 AUROC）。
-    </Fragment>
-  </Figure>
-  <Figure id="fig-5" slot="right">
-    <Picture
-      slot="figure"
-      src={fig5Perturbation}
-      layoutMode="two-col"
-      alt="图 5：12 个诊断任务六种物理扰动与分布偏移条件下的成功率分组柱状图，GuardWAM 在全部六种条件下均高于 82% 且全面领先基线。"
-    />
-    <Fragment slot="caption">
-      **图 5（Figure 5 / Fig. 5）. 物理扰动与分布偏移鲁棒性。** 在 12 个诊断任务的六种受控条件下，GuardWAM 全面超越开环 H = 16 与单未来监控。
-    </Fragment>
-  </Figure>
-</TwoColumns>
+<Figure id="fig-4">
+  <Picture
+    slot="figure"
+    src={fig4Disagreement}
+    layoutMode="normal"
+    alt="图 4：12 个诊断任务五个阶段（reach 到 place）上的归一化未来分歧 U_j，接触后失败动作块显著高于诊断阈值 tau_U = 0.57（AUROC 0.76）。"
+  />
+  <Fragment slot="caption">
+    **图 4（Figure 4 / Fig. 4）. GuardWAM 分阶段未来分歧分布。** 1,842 个成功块与 658 个失败块在五个阶段的 U<sub>j</sub> 均值与标准差；GuardWAM 在临近接触与放置时清晰分离风险（0.76 AUROC）。
+  </Fragment>
+</Figure>
 
 <h3 id="cross-backbone-transfer">5. 无缝跨架构迁移：Motus 与 τ₀-WM (tau0-WM) 双双大幅跃升（Table 3）</h3>
 
@@ -335,6 +321,18 @@ Algorithm 1 汇总了 GuardWAM 在冻结 WAM 上复用单次未来缓存完成�
 <h3 id="disturbance-recovery">6. 六大扰动与分布偏移场景全面领跑（Figure 5 / Fig. 5）</h3>
 
 突发扰动发生后，**GuardWAM 将平均滞后陈旧执行步数从 7.5 步压缩至 2.1 步（缩减超 3.5 倍）**，在 12 个诊断任务上分别实现：**目标偏移 85.8%**（vs H = 16 49.2%）、**物体滑落 82.7%**（vs 41.3%）、**障碍入侵 88.7%**（vs 38.2%）、**短暂遮挡 84.8%**（vs 单未来 71.8%）、**未见实例 82.8%**（vs 63.8%）以及**预测偏差 86.7%**（vs 82.2%）。
+
+<Figure id="fig-5">
+  <Picture
+    slot="figure"
+    src={fig5Perturbation}
+    layoutMode="normal"
+    alt="图 5：12 个诊断任务六种物理扰动与分布偏移条件下的成功率分组柱状图，GuardWAM 在全部六种条件下均高于 82% 且全面领先基线。"
+  />
+  <Fragment slot="caption">
+    **图 5（Figure 5 / Fig. 5）. 物理扰动与分布偏移鲁棒性。** 在 12 个诊断任务的六种受控条件下，GuardWAM 全面超越开环 H = 16 与单未来监控，全部条件保持 &gt;82% 成功率，并将扰动后滞后陈旧步数由 7.5 步压缩至 2.1 步。
+  </Fragment>
+</Figure>
 
 扰动与分布偏移恢复率汇总表（图 5 / Figure 5，12 个诊断任务）。
 
@@ -376,7 +374,7 @@ Algorithm 1 汇总了 GuardWAM 在冻结 WAM 上复用单次未来缓存完成�
 | 范式 | 代表工作 | 需要额外训练或核验器？ | 修改策略或采样器？ | 执行前自适应视界？ | 执行中视觉偏差检查？ | 复用冻结 WAM 原生隐空间？ |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | 固定步长动作分块 | ACT [@zhao2023act]、Diffusion Policy [@chi2023diffusion] | 否 | 否 | 否 | 否 | 否 |
-| 实时动作分块（RTC） | Black et al. [@black2025rtc] | 否 | 异步补全 | 否（延迟连续性） | 否 | 否 |
+| 实时动作分块（RTC） | RTC [@black2025rtc] | 否 | 异步补全 | 否（延迟连续性） | 否 | 否 |
 | 似然驱动重规划 | RDM [@zhou2023rdm] | 否 | 扩散计划似然 | 否 | 计划似然 | 否 |
 | 视觉编程监控 | Code-as-Monitor [@zhou2025codeasmonitor] | 外部视觉程序 | 否 | 否 | 是（程序约束） | 否 |
 | 训练式 WAM 核验器 | FFDC [@wang2026ffdc]、TempoWAM [@ye2026tempowam] | **是**（核验器 / 监测器） | 否 | 部分 / 门控 | 是（学习型） | 需训练头部 |

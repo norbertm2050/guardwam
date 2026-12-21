@@ -38,6 +38,7 @@ export const GET: APIRoute = ({ site }) => {
         relatedWork: `${siteUrl}/#table-related-work`,
       },
       equations: Object.fromEntries(PAPER.equations.map((e) => [e.id, `${siteUrl}/${e.anchor}`])),
+      faqs: Object.fromEntries(PAPER.faqs.map((f) => [f.id, `${siteUrl}/#${f.id}`])),
     },
     endpoints: {
       html: `${siteUrl}/`,
