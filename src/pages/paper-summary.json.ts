@@ -1,24 +1,21 @@
 import type { APIRoute } from "astro";
-import { buildEvidenceComparisons, PAPER, resolveSiteUrl } from "../data/paper";
+import { buildAiBriefPayload } from "../lib/ai-brief-content";
+import {
+  buildEndpoints,
+  buildEvidenceComparisons,
+  PAPER,
+  resolveSiteUrl,
+} from "../data/paper";
 
 export const GET: APIRoute = ({ site }) => {
   const siteUrl = resolveSiteUrl(site);
+  const endpoints = buildEndpoints(siteUrl);
   const payload = {
-    schemaVersion: "1.3",
+    schemaVersion: "1.4",
     lastUpdated: PAPER.lastModified,
     canonicalUrl: `${siteUrl}/`,
-    endpoints: {
-      html: `${siteUrl}/`,
-      zhHtml: `${siteUrl}/zh/`,
-      llmsTxt: `${siteUrl}/llms.txt`,
-      markdown: `${siteUrl}/paper.md`,
-      llmsFullTxt: `${siteUrl}/llms-full.txt`,
-      zhMarkdown: `${siteUrl}/paper-zh.md`,
-      compactFactsJson: `${siteUrl}/paper-facts.json`,
-      json: `${siteUrl}/paper-summary.json`,
-      bibtex: `${siteUrl}/guardwam.bib`,
-      sitemap: `${siteUrl}/sitemap.xml`,
-    },
+    endpoints,
+    aiBrief: buildAiBriefPayload(siteUrl, buildEvidenceComparisons(siteUrl)),
     paper: {
       shortName: PAPER.shortName,
       title: PAPER.title,
@@ -59,7 +56,13 @@ export const GET: APIRoute = ({ site }) => {
           url: `${siteUrl}/#table-1`,
           title: "Comparison of execution rules on the frozen Motus backbone",
           scope: "All 50 RoboTwin 2.0 tasks (50 paired episodes per task)",
-          units: { sr: "%", policyCalls: "calls/episode", execHorizon: "steps", episodeTimeS: "seconds", fir: "%" },
+          units: {
+            sr: "%",
+            policyCalls: "calls/episode",
+            execHorizon: "steps",
+            episodeTimeS: "seconds",
+            fir: "%",
+          },
         },
         table2FeedbackSources: {
           label: "Table 2",
@@ -71,21 +74,36 @@ export const GET: APIRoute = ({ site }) => {
         table3CrossBackbone: {
           label: "Table 3",
           url: `${siteUrl}/#table-3`,
-          title: "Transfer of GuardWAM across frozen WAM architectures (Motus and τ₀-WM / tau0-WM)",
-          scope: "Same backbone and control rate per block; modelTimeS sums policy, rollout, encoding, and scoring",
-          units: { sr: "%", policyCalls: "calls/episode", wallTimeS: "seconds", modelTimeS: "seconds" },
+          title:
+            "Transfer of GuardWAM across frozen WAM architectures (Motus and τ₀-WM / tau0-WM)",
+          scope:
+            "Same backbone and control rate per block; modelTimeS sums policy, rollout, encoding, and scoring",
+          units: {
+            sr: "%",
+            policyCalls: "calls/episode",
+            wallTimeS: "seconds",
+            modelTimeS: "seconds",
+          },
         },
         fig5Perturbations12Tasks: {
           label: "Figure 5",
           url: `${siteUrl}/#table-perturbation`,
-          title: "Robustness under physical perturbations and distribution shifts",
-          scope: "12-task diagnostic subset across six controlled perturbation and shift conditions",
-          units: { openLoopH16: "%", singleFuture: "%", guardWAM: "%", gainVsOpenLoopPp: "percentage points" },
+          title:
+            "Robustness under physical perturbations and distribution shifts",
+          scope:
+            "12-task diagnostic subset across six controlled perturbation and shift conditions",
+          units: {
+            openLoopH16: "%",
+            singleFuture: "%",
+            guardWAM: "%",
+            gainVsOpenLoopPp: "percentage points",
+          },
         },
         relatedWorkComparison: {
           label: "Related Work Comparison",
           url: `${siteUrl}/#table-related-work`,
-          title: "Positioning GuardWAM against related robotic execution and WAM monitoring paradigms",
+          title:
+            "Positioning GuardWAM against related robotic execution and WAM monitoring paradigms",
         },
       },
       tables: PAPER.tables,
@@ -97,7 +115,11 @@ export const GET: APIRoute = ({ site }) => {
         sharedCacheTimeSavedSecondsPerEpisode: 10.6,
         spreadNormalizationFirReductionPercent: { without: 8.3, with: 4.2 },
         twoStepPersistenceFirReductionPercent: { without: 9.2, with: 4.2 },
-        staleContinuationAfterPerturbationSteps: { openLoopH16: 7.5, guardWAM: 2.1, reductionFactor: 3.57 },
+        staleContinuationAfterPerturbationSteps: {
+          openLoopH16: 7.5,
+          guardWAM: 2.1,
+          reductionFactor: 3.57,
+        },
         uncheckedHorizonSweepEndpoints: {
           h16: { srPercent: 87.0, episodeTimeSeconds: 46.8 },
           h2: { srPercent: 89.8, episodeTimeSeconds: 90.5 },

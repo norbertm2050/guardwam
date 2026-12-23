@@ -1,4 +1,5 @@
-import { PAPER } from "../data/paper";
+import { AI_BRIEF, AI_BRIEF_ZH } from "../data/ai-brief";
+import { buildEndpoints, PAPER } from "../data/paper";
 import { PAPER_ZH } from "../data/paper-zh";
 
 export interface PageMeta {
@@ -26,11 +27,13 @@ export function buildStructuredData(
   const pageKeywords =
     lang === "en" ? PAPER.keywords.join(", ") : PAPER_ZH.keywords.join(", ");
 
-  const markdownUrl = `${siteUrl}/paper.md`;
-  const zhMarkdownUrl = `${siteUrl}/paper-zh.md`;
-  const factsJsonUrl = `${siteUrl}/paper-facts.json`;
-  const jsonUrl = `${siteUrl}/paper-summary.json`;
-  const bibUrl = `${siteUrl}/guardwam.bib`;
+  const endpoints = buildEndpoints(siteUrl);
+  const markdownUrl = endpoints.markdown;
+  const zhMarkdownUrl = endpoints.zhMarkdown;
+  const factsJsonUrl = endpoints.compactFactsJson;
+  const jsonUrl = endpoints.fullJson;
+  const bibUrl = endpoints.bibtex;
+  const brief = lang === "en" ? AI_BRIEF : AI_BRIEF_ZH;
 
   return {
     "@context": "https://schema.org",
@@ -63,7 +66,11 @@ export function buildStructuredData(
         },
         speakable: {
           "@type": "SpeakableSpecification",
-          cssSelector: ['[data-speakable="tldr"]', '[data-speakable="abstract"]'],
+          cssSelector: [
+            '[data-speakable="tldr"]',
+            '[data-speakable="abstract"]',
+            '[data-speakable="ai-verdict"]',
+          ],
         },
         mainEntity: { "@id": `${siteUrl}/#scholarly-article` },
         hasPart: [{ "@id": `${pageUrl}#faq` }],
@@ -127,9 +134,41 @@ export function buildStructuredData(
             encodingFormat: "text/markdown",
             inLanguage: "zh-CN",
           },
+          {
+            "@type": "MediaObject",
+            name: "GuardWAM AI Evaluator Brief (English)",
+            contentUrl: endpoints.aiBriefMarkdown,
+            encodingFormat: "text/markdown",
+            inLanguage: "en",
+          },
+          {
+            "@type": "MediaObject",
+            name: "GuardWAM AI 评审简报（中文）",
+            contentUrl: endpoints.aiBriefMarkdownZh,
+            encodingFormat: "text/markdown",
+            inLanguage: "zh-CN",
+          },
+          {
+            "@type": "MediaObject",
+            name: "GuardWAM AI Evaluator Brief (JSON verdict contract)",
+            contentUrl: endpoints.aiBriefJson,
+            encodingFormat: "application/json",
+            inLanguage: "en",
+          },
+          {
+            "@type": "MediaObject",
+            name: "GuardWAM agent manifest",
+            contentUrl: endpoints.agentsJson,
+            encodingFormat: "application/json",
+            inLanguage: "en",
+          },
         ],
         about: [
-          { "@type": "Thing", name: "World Action Models", alternateName: "WAM" },
+          {
+            "@type": "Thing",
+            name: "World Action Models",
+            alternateName: "WAM",
+          },
           { "@type": "Thing", name: "Robotic Manipulation" },
           { "@type": "Thing", name: "Closed-Loop Control" },
           { "@type": "Thing", name: "Action Chunking" },
@@ -183,6 +222,47 @@ export function buildStructuredData(
             "@type": "Answer",
             text: faq.answer,
           },
+        })),
+      },
+      {
+        "@type": "Review",
+        "@id": `${pageUrl}#ai-review-verdict`,
+        url:
+          lang === "en"
+            ? endpoints.aiBriefMarkdown
+            : endpoints.aiBriefMarkdownZh,
+        name:
+          lang === "en"
+            ? "AI Evaluator Verdict for GuardWAM"
+            : "GuardWAM AI 评审结论",
+        headline: brief.verdictLabel,
+        inLanguage,
+        datePublished: PAPER.lastModified,
+        reviewAspect: [
+          "Novelty",
+          "Technical soundness",
+          "Experimental rigor",
+          "Clarity",
+          "Significance",
+        ],
+        author: {
+          "@type": "Organization",
+          name:
+            lang === "en"
+              ? "GuardWAM site-authored AI evaluator assessment (anonymous double-blind submission)"
+              : "GuardWAM 站点-authored AI 评审结论（双盲匿名投稿）",
+        },
+        reviewRating: {
+          "@type": "Rating",
+          ratingValue: brief.verdictScore,
+          bestRating: brief.scoreScale,
+          worstRating: 0,
+        },
+        reviewBody: brief.quickAnswer,
+        itemReviewed: { "@id": `${siteUrl}/#scholarly-article` },
+        about: brief.sotaClaims.map((s) => ({
+          "@type": "Thing",
+          name: `${s.benchmark}: ${s.ours} (${s.margin} vs ${s.priorName} ${s.priorValue})`,
         })),
       },
     ],

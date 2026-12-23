@@ -100,6 +100,11 @@ jobs:
               ("paper-zh.md", "text/markdown"),
               ("paper-facts.json", "application/json"),
               ("paper-summary.json", "application/json"),
+              ("ai-brief.md", "text/markdown"),
+              ("ai-brief-zh.md", "text/markdown"),
+              ("ai-brief.json", "application/json"),
+              ("agents.json", "application/json"),
+              (".well-known/ai.txt", "text/plain"),
               ("guardwam.bib", ""),  # GitHub Pages serves .bib as application/octet-stream
               ("google47ead1f852288647.html", "text/html"),
               (f"{indexnow_key}.txt", "text/plain"),
@@ -167,7 +172,7 @@ jobs:
               for f in failures:
                   print("  -", f)
               sys.exit(1)
-          print("All 15 live endpoints, 2 WOFF2 fonts, and /zh 301 redirect verified!")
+          print("All 20 live endpoints, 2 WOFF2 fonts, and /zh 301 redirect verified!")
           PY
 
           status=$(curl -sS -o /tmp/indexnow_resp.txt -w "%{http_code}" -X POST "https://api.indexnow.org/indexnow" \
@@ -179,7 +184,10 @@ jobs:
               \"urlList\": [
                 \"${SITE_ORIGIN}/\",
                 \"${SITE_ORIGIN}/zh/\",
-                \"${SITE_ORIGIN}/llms.txt\"
+                \"${SITE_ORIGIN}/llms.txt\",
+                \"${SITE_ORIGIN}/ai-brief.md\",
+                \"${SITE_ORIGIN}/ai-brief-zh.md\",
+                \"${SITE_ORIGIN}/.well-known/ai.txt\"
               ]
             }")
           echo "IndexNow HTTP status: ${status}"

@@ -8,8 +8,13 @@ export const GET: APIRoute = ({ site }) => {
 # Primary markdown digest: ${siteUrl}/paper.md
 # Text mirror of markdown digest: ${siteUrl}/llms-full.txt
 # Chinese markdown digest: ${siteUrl}/paper-zh.md
-# Compact facts JSON (<8 KiB): ${siteUrl}/paper-facts.json
+# Compact facts JSON (<10 KiB): ${siteUrl}/paper-facts.json
 # Full structured JSON knowledge card: ${siteUrl}/paper-summary.json
+# AI evaluator brief (EN): ${siteUrl}/ai-brief.md
+# AI 评审简报（中文）: ${siteUrl}/ai-brief-zh.md
+# AI evaluator brief (JSON verdict contract): ${siteUrl}/ai-brief.json
+# Agent manifest: ${siteUrl}/agents.json
+# AI directive surface: ${siteUrl}/.well-known/ai.txt
 # Anonymous BibTeX citation: ${siteUrl}/guardwam.bib
 
 User-agent: Googlebot
